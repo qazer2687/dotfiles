@@ -61,6 +61,25 @@
             repeat-penalty = "1.0";
           };
         };
+
+        "flash-next-coder" = {
+          hf-repo = "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF";
+          hf-file = "IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf";
+        
+          c = "200000";
+          load-on-startup = "false";
+        
+          # If it runs out of VRAM at load, uncomment and raise N until it loads
+          # (keeps expert weights of the first N layers in system RAM):
+          # n-cpu-moe = "20";
+        
+          hf-repo-draft = "drluoto/Qwen3.8-Flash-Next-MTP-GGUF:Q8_0";
+          spec-type = "draft-mtp";
+          spec-draft-n-max = "3";
+          temp = "1.0";
+          top-p = "0.95";
+          top-k = "20";
+        };
   
         models-max = 1;
         models-autoload = true;
