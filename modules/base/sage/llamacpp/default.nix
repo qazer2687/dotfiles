@@ -18,12 +18,13 @@
       openFirewall = false;
   
       settings = {
-        host = "127.0.0.1";
-        port = 8080;
+        host = "0.0.0.0";
+        port = 8090;
   
         models-preset = (pkgs.formats.ini { }).generate "llama-models.ini" {
           "*" = {
-            c = "65536";
+            #c = "65536";
+            c = "200000";
             parallel = "1";
   
             fit = "on";
