@@ -228,7 +228,8 @@
     beammp.enable = true;
 
     # AI
-    ollama.enable = true;
+    #ollama.enable = true;
+    llamacpp.enable = true;
   };
 
   programs.nix-ld.enable = true;
