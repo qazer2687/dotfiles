@@ -1,4 +1,4 @@
-{pkgs, ...}: {
+{pkgs, inputs, ...}: {
   imports = [
     ../../hardware/jet
   ];
@@ -103,6 +103,10 @@
   programs.hyprland = {
     enable = true;
     withUWSM = true;
+    # Keep the session compositor in sync with the Hyprland build used by
+    # home-manager (and any native plugins).
+    package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
+    portalPackage = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
   };
 
   environment = {

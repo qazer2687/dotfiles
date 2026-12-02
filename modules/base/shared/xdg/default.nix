@@ -10,12 +10,16 @@
     xdg.autostart.enable = true;
     xdg.portal = {
       enable = true;
-      extraPortals = with pkgs; [
-        xdg-desktop-portal
-        xdg-desktop-portal-hyprland
-        xdg-desktop-portal-gnome
-        xdg-desktop-portal-gtk
-      ];
+      extraPortals =
+        (with pkgs; [
+          xdg-desktop-portal
+          xdg-desktop-portal-gnome
+          xdg-desktop-portal-gtk
+        ])
+        # programs.hyprland already adds its configured portalPackage. Adding the
+        # nixpkgs one as well duplicates xdg-desktop-portal-hyprland.service when
+        # the Hyprland flake input uses a different build.
+        ++ lib.optional (!config.programs.hyprland.enable) pkgs.xdg-desktop-portal-hyprland;
       config = {
         common = {
           default = ["gnome"];

@@ -182,6 +182,11 @@
   programs.hyprland = {
     enable = true;
     withUWSM = false;
+    # Keep the session compositor in sync with the Hyprland build used by
+    # home-manager and native plugins (peek). Loading a plugin into a
+    # different Hyprland revision leaves `hl.plugin.peek` nil.
+    package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
+    portalPackage = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
   };
 
   environment = {
