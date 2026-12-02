@@ -36,7 +36,7 @@ in {
 
       settings = {
         model = "strata/qwen3.8-flash-next-iq3_xxs";
-        plugins = ["opencode-mem@latest"];
+        #plugins = [];
         experimental.todo = true;
 
         # Built-in web search rotates the keyed providers below and fails over
@@ -104,13 +104,10 @@ in {
 
       context = ''
         For any task with more than two steps, first create a todo list with todowrite and update it as you finish each step.
-        When a requirement is ambiguous or there are several reasonable options, use the question tool with options instead of guessing.
+        
+        When a requirement is ambiguous or there are several reasonable options, use the question tool with options instead of guessing. When presenting questions that have not been discussed before, explain them before asking.
       '';
     };
-
-    # The plugin's own settings file (the plugin itself is declared in settings.plugins).
-    # Kept separate from programs.opencode.settings, which validates against OpenCode's schema.
-    xdg.configFile."opencode/opencode-mem.jsonc".source = ./opencode-mem.jsonc;
 
     sops.secrets = {
       "opencode/exa-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
