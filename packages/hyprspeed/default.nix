@@ -5,8 +5,8 @@
   hyprland,
 }:
 stdenv.mkDerivation {
-  pname = "peek";
-  version = "0.1.0";
+  pname = "hyprspeed";
+  version = "0.2.0";
   src = ./.;
 
   nativeBuildInputs = [pkg-config] ++ hyprland.nativeBuildInputs;
@@ -16,12 +16,12 @@ stdenv.mkDerivation {
 
   installPhase = ''
     runHook preInstall
-    install -Dm755 peek.so $out/lib/libpeek.so
+    install -Dm755 hyprspeed.so $out/lib/libhyprspeed.so
     runHook postInstall
   '';
 
   meta = {
-    description = "Hold-to-show workspace thumbnail overlay for Hyprland";
+    description = "3x3 speed-dial workspace preview for Hyprland";
     license = lib.licenses.gpl2Only;
     platforms = lib.platforms.linux;
   };
