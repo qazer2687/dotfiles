@@ -11,13 +11,16 @@
 #include <hyprland/src/state/WorkspaceState.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
+#include <hyprland/src/desktop/view/GlobalViewMethods.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/helpers/time/Time.hpp>
 #include <hyprutils/memory/SharedPtr.hpp>
 #include <hyprutils/utils/ScopeGuard.hpp>
 #include <algorithm>
 #include <any>
+#include <chrono>
 #include <cmath>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -208,16 +211,75 @@ namespace Speed {
                 activeWS = *activeNumberedID;
         }
 
-        // The compositor only ticks frame callbacks for windows on the active
-        // workspace, so clients on hidden workspaces stop painting and their
-        // textures freeze. While the preview is open, un-throttle every shown
-        // workspace so all thumbnails stay live; the active one is skipped
-        // because the compositor already ticks it.
+        // Clients on hidden workspaces stop painting because the compositor
+        // neither ticks their frame callbacks nor unblocks their render
+        // pipelines: fifo/fenced clients (Chromium, Electron, Mesa-backed
+        // apps) flow-control themselves to a halt when no presentation
+        // feedback arrives and their state-queue locks stay held. While the
+        // preview is open, un-throttle every shown workspace exactly like the
+        // compositor's own render-unfocused timer does: unlock the surface
+        // state queue, send discarded presentation feedback, and tick frame
+        // callbacks. The active workspace is skipped; the compositor already
+        // ticks it. Throttled to ~30 Hz to keep CPU cost sane.
         const auto now = Time::steadyNow();
-        for (int n = 1; n <= 9; n++) {
-            if (!wsByNum[n] || wsByNum[n] == monitor->m_activeWorkspace || wsByNum[n] == monitor->m_activeSpecialWorkspace)
-                continue;
-            g_pHyprRenderer->sendFrameEventsToWorkspace(monitor, wsByNum[n], now);
+        static Time::steady_tp lastTick{};
+        const bool tick = now - lastTick >= std::chrono::milliseconds(33);
+        if (tick) {
+            lastTick = now;
+            // TEMP DIAG
+            static Time::steady_tp lastDiag{};
+            static int tickNo = 0;
+            tickNo++;
+            if (now - lastDiag >= std::chrono::milliseconds(900)) {
+                lastDiag = now;
+                std::ofstream diag("/tmp/opencode/hyprspeed-diag.log", std::ios::app);
+                diag << "TICK#" << tickNo << "\n";
+                for (int n = 1; n <= 9; n++) {
+                    if (!wsByNum[n] || wsByNum[n] == monitor->m_activeWorkspace || wsByNum[n] == monitor->m_activeSpecialWorkspace)
+                        continue;
+                    const auto views = Desktop::View::getViewsForWorkspace(wsByNum[n]);
+                    diag << " ws" << n << " views=" << views.size() << "\n";
+                    for (const auto& view : views) {
+                        if (!view)
+                            continue;
+                        diag << "  view type=" << (int) view->type() << " mapped=" << view->mapped() << " input=" << view->acceptsInput();
+                        if (!view->wlSurface() || !view->wlSurface()->resource()) {
+                            diag << " NO-RESOURCE\n";
+                            continue;
+                        }
+                        int surfNo = 0;
+                        view->wlSurface()->resource()->breadthfirst(
+                            [&diag, &surfNo](SP<CWLSurfaceResource> s, const Vector2D&, void*) {
+                                if (!s || surfNo >= 2)
+                                    return;
+                                diag << " | s" << surfNo << " cb=" << s->m_current.callbacks.size()
+                                     << " pf=" << s->m_current.presentationFeedbacks.size()
+                                     << " bw=" << s->m_current.barrierWait << " mappedSurf=" << s->m_mapped;
+                                surfNo++;
+                            },
+                            nullptr);
+                        diag << "\n";
+                    }
+                }
+            }
+            // END TEMP DIAG
+            for (int n = 1; n <= 9; n++) {
+                if (!wsByNum[n] || wsByNum[n] == monitor->m_activeWorkspace || wsByNum[n] == monitor->m_activeSpecialWorkspace)
+                    continue;
+                g_pHyprRenderer->sendFrameEventsToWorkspace(monitor, wsByNum[n], now);
+                for (const auto& view : Desktop::View::getViewsForWorkspace(wsByNum[n])) {
+                    if (!view || !view->mapped() || !view->wlSurface() || !view->wlSurface()->resource())
+                        continue;
+                    view->wlSurface()->resource()->breadthfirst(
+                        [monitor](SP<CWLSurfaceResource> surface, const Vector2D&, void*) {
+                            if (!surface)
+                                return;
+                            surface->m_stateQueue.unlockFirst(LOCK_REASON_FENCE | LOCK_REASON_FIFO | LOCK_REASON_TIMER);
+                            surface->presentFeedback(Time::steadyNow(), monitor, false);
+                        },
+                        nullptr);
+                }
+            }
         }
 
         // Content, per cell: layer surfaces (once, all layers), then windows,
