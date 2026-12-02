@@ -224,13 +224,6 @@ in {
           }
         ];
 
-        plugin = {
-          hyprexpo = {
-            columns = 3;
-            rows = 3;
-          };
-        };
-
         # Required for enabling tearing.
         window_rule = [
           {
@@ -311,6 +304,15 @@ in {
 
       extraConfig = ''
         -- Add extra config here...
+        hl.config({
+          plugin = {
+            hyprexpo = {
+              columns = 3,
+              rows = 3,
+            },
+          },
+        })
+
         hl.on("hyprland.start", function()
           hl.exec_cmd("hyprlock -q || loginctl terminate-session $XDG_SESSION_ID")
           hl.exec_cmd("pamixer --set-volume 50")
