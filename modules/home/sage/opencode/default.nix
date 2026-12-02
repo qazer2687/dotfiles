@@ -117,16 +117,11 @@ in {
       "opencode/parallel-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
     };
 
-    programs.fish.shellInit = ''
-      ${lib.concatStringsSep "\n" (map (p: ''
-          if test -f ${config.sops.secrets."opencode/${p.secret}".path}
-            set -gx ${p.env} (cat ${config.sops.secrets."opencode/${p.secret}".path})
-          end
-        '')
-        searchProviders)}
-
-      # opencode-mem logs under ~/.opencode-mem unless told otherwise; keep it with the data.
-      set -gx OPENCODE_MEM_LOG_FILE $HOME/.local/share/opencode-mem/opencode-mem.log
-    '';
+    programs.fish.shellInit = lib.concatStringsSep "\n" (map (p: ''
+        if test -f ${config.sops.secrets."opencode/${p.secret}".path}
+          set -gx ${p.env} (cat ${config.sops.secrets."opencode/${p.secret}".path})
+        end
+      '')
+      searchProviders);
   };
 }

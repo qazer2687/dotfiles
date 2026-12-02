@@ -2,9 +2,9 @@
   // opencode-mem plugin configuration - managed by home-manager.
   // The plugin only creates this file when it is missing; it never rewrites it.
 
-  // Mutable state (vector database, embedding model cache) lives in XDG_DATA_HOME,
-  // next to OpenCode's own state in ~/.local/share/opencode.
-  "storagePath": "~/.local/share/opencode-mem/data",
+  // Default storage location: the plugin's own ~/.opencode-mem directory
+  // (databases, embedding cache, recovery dirs, and the log all live there).
+  "storagePath": "~/.opencode-mem/data",
 
   // Summariser for auto-capture: the local Strata server.
   "opencodeProvider": "strata",
