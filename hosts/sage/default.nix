@@ -49,8 +49,7 @@
     #consoleLogLevel = 3;
     #initrd.verbose = false;
 
-    # Kernel panics without this option enabled.
-    initrd.systemd.enable = true;
+    # nixpkgs now always uses a systemd initrd; scripted initrd was removed.
 
     kernel.sysctl = {
       # Quiet boot.
@@ -103,9 +102,10 @@
   */
 
   # Use the "Latency-criticality Aware Virtual Deadline" scheduler for lower latency.
-  services.scx = {
+  # services.scx was replaced by services.scx-loader in nixpkgs.
+  services.scx-loader = {
     enable = true;
-    scheduler = "scx_lavd";
+    config.default_sched = "scx_lavd";
   };
 
   # This host enables amd_pstate/EPP which means that schedutil is not exposed
@@ -191,7 +191,8 @@
       XDG_SESSION_TYPE = "wayland";
       QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
       AMD_VULKAN_ICD = "RADV";
-      OPENCODE_ENABLE_EXA = "1";
+      # OPENCODE_ENABLE_EXA was a V1 flag. V2 reads websearch.provider from
+      # opencode.json and the key from EXA_API_KEY (home-manager + sops).
       # Opt out of CLI telemetry, including the skills/caveman CLIs.
       DO_NOT_TRACK = "1";
 
@@ -234,6 +235,13 @@
 
   programs.nix-ld.enable = true;
   virtualisation.docker.enable = true;
+
+  # Tailscale is the way this box is reached and the inference server is advertised
+  # through it, so a rebuild must not flap the tunnel. The units are then not
+  # restarted when their definition changes: a new Tailscale version only takes
+  # effect at the next boot, or after `systemctl restart tailscaled`.
+  systemd.services.tailscale.restartIfChanged = false;
+  systemd.services.tailscaled.restartIfChanged = false;
 
   # Did you read the comment?
   system.stateVersion = "25.05";
