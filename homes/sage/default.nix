@@ -1,7 +1,6 @@
 {
   lib,
   pkgs,
-  config,
   ...
 }: {
   imports = [
@@ -36,20 +35,11 @@
     go
   ];
 
-  programs.opencode.enable = true;
-
-  # OpenCode V2 takes the Exa web-search key from EXA_API_KEY. The key comes from
-  # the encrypted `secrets/opencode.yaml` (sops block at the bottom of this file).
-  programs.fish.shellInit = ''
-    if test -f ${config.sops.secrets."opencode/exa-api-key".path}
-      set -gx EXA_API_KEY (cat ${config.sops.secrets."opencode/exa-api-key".path})
-    end
-  '';
-
   modules = {
     # Development
     direnv.enable = true;
     git.enable = true;
+    opencode.enable = true;
 
     # CLI
     eza.enable = true;
@@ -86,14 +76,6 @@
     replays.enable = true;
   };
 
-  # Strata's server daemonizes out of the launcher's cgroup, so a user slice or
-  # a transient scope cannot hold the engine, and nice 10 moved throughput less
-  # than the run-to-run noise. llama-cpp.service keeps its Nice and CPUWeight.
-  programs.fish.functions.strata-serve = {
-    description = "Start the Strata server with the iq3_xxs-64k preset";
-    body = ''strata launch --preset iq3_xxs-64k --no-tui $argv'';
-  };
-
   home.stateVersion = "25.05";
   home.homeDirectory = lib.mkForce "/home/alex";
 
@@ -101,8 +83,5 @@
     defaultSopsFormat = "yaml";
     defaultSopsFile = ../../../secrets/default.yaml;
     age.keyFile = "/home/alex/.config/sops/age/keys.txt";
-    secrets."opencode/exa-api-key" = {
-      sopsFile = ../../secrets/opencode.yaml;
-    };
   };
 }
