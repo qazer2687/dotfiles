@@ -203,32 +203,6 @@
         "type": "github"
       }
     },
-    "hyprexpo": {
-      "inputs": {
-        "hyprland": [
-          "hyprland"
-        ],
-        "nixpkgs": [
-          "hyprexpo",
-          "hyprland",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794332693,
-        "narHash": "sha256-6RHapQW788rBE2DlNFmfClYZLX65ugr4bT/HV9SJbIc=",
-        "owner": "sandwichfarm",
-        "repo": "hyprexpo",
-        "rev": "f538f62e17c167eeb2a513998c9c92a648ea30dc",
-        "type": "github"
-      },
-      "original": {
-        "owner": "sandwichfarm",
-        "repo": "hyprexpo",
-        "rev": "f538f62e17c167eeb2a513998c9c92a648ea30dc",
-        "type": "github"
-      }
-    },
     "hyprgraphics": {
       "inputs": {
         "hyprutils": [
@@ -285,7 +259,6 @@
       },
       "original": {
         "owner": "hyprwm",
-        "ref": "v0.57.2",
         "repo": "Hyprland",
         "type": "github"
       }
@@ -788,7 +761,6 @@
         "flatpak": "flatpak",
         "helium": "helium",
         "home-manager": "home-manager",
-        "hyprexpo": "hyprexpo",
         "hyprland": "hyprland",
         "niri": "niri",
         "niri-package": "niri-package",

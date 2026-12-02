@@ -19,14 +19,7 @@
     sops-nix.url = "github:Mic92/sops-nix";
     flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     #hyprland.url = "github:hyprwm/Hyprland/c8b5023bb0610be4d1d2987ef05168834b2661ba";
-    # Pinned so the session compositor, home-manager build, and the hyprexpo
-    # plugin all use the exact Hyprland release the plugin is tested against.
-    hyprland.url = "github:hyprwm/Hyprland/v0.57.2";
-    hyprexpo = {
-      # v0.57.2+1 release commit (the `ref` attribute is not valid in flake inputs).
-      url = "github:sandwichfarm/hyprexpo/f538f62e17c167eeb2a513998c9c92a648ea30dc";
-      inputs.hyprland.follows = "hyprland";
-    };
+    hyprland.url = "github:hyprwm/Hyprland";
 
     nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel/release";
 
