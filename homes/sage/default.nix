@@ -86,19 +86,12 @@
     replays.enable = true;
   };
 
-  # Model servers run at full speed when the machine is idle, and give way to
-  # other programs when they want the CPU (nice 10, CPUWeight 25 of 100).
-  systemd.user.slices.strata = {
-    description = "Low-CPU-priority slice for model servers";
-    config = {
-      CPUWeight = 25;
-      IOWeight = 25;
-    };
-  };
-
+  # Strata's server daemonizes out of the launcher's cgroup, so a user slice or
+  # a transient scope cannot hold the engine, and nice 10 moved throughput less
+  # than the run-to-run noise. llama-cpp.service keeps its Nice and CPUWeight.
   programs.fish.functions.strata-serve = {
-    description = "Start the Strata server in the low-priority slice";
-    body = ''systemd-run --user --quiet --slice=strata.slice -p Nice=10 /home/alex/.local/bin/strata launch --preset iq3_xxs-64k --no-tui $argv'';
+    description = "Start the Strata server with the iq3_xxs-64k preset";
+    body = ''strata launch --preset iq3_xxs-64k --no-tui $argv'';
   };
 
   home.stateVersion = "25.05";
