@@ -31,111 +31,62 @@
 namespace {
     constexpr double LABEL_FONT_SIZE   = 100.0;
     constexpr double SEPARATOR_WIDTH   = 2.0;
-    constexpr float  OVERLAY_ALPHA     = 0.85F;
+    constexpr float  OVERLAY_ALPHA     = 1.0F;
 
-    void renderWindowStub(Render::CRenderContext& ctx, PHLWINDOW pWindow, PHLMONITOR pMonitor, CBox rectOverride, CBox clipBox, const Time::steady_tp& time) {
+    // 0.57 approach: map each surface's last committed texture directly into
+    // the thumbnail box with a CTexPassElement (device coordinates). The older
+    // CSurfacePassElement + renderModif trick goes through the window render
+    // presentation path and does not draw reliably for off-screen surfaces.
+    void renderWindowStub(Render::CRenderContext& ctx, PHLWINDOW pWindow, PHLMONITOR pMonitor, CBox rectOverride, CBox clipBox, double factor) {
         if (!pWindow || !pMonitor || !pWindow->mapped() || !pWindow->wlSurface() || !pWindow->wlSurface()->resource())
             return;
 
-        const auto realPosition = pWindow->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
-        const auto size = pWindow->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
-        const float logicalWidth = std::max(static_cast<float>(size.x), 5.F);
-        const float scaleMod = rectOverride.w / std::max(logicalWidth * pMonitor->m_scale, 5.F);
-        if (!(scaleMod > 0.F) || !(rectOverride.w > 0 && rectOverride.h > 0))
-            return;
-
-        const Vector2D scaledTopLeft = (realPosition - pMonitor->m_position) * pMonitor->m_scale;
-        const Vector2D translate = rectOverride.pos() / scaleMod - scaledTopLeft;
-
-        Render::SRenderModifData renderModif;
-        renderModif.modifs.push_back(std::make_pair(Render::SRenderModifData::eRenderModifType::RMOD_TYPE_TRANSLATE, std::any(translate)));
-        renderModif.modifs.push_back(std::make_pair(Render::SRenderModifData::eRenderModifType::RMOD_TYPE_SCALE, std::any(scaleMod)));
-        renderModif.enabled = true;
-
-        Render::IHyprRenderer::addPassElement(ctx, makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = renderModif}));
-        Hyprutils::Utils::CScopeGuard reset([&ctx] {
-            Render::IHyprRenderer::addPassElement(ctx, makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
-        });
-
-        g_pHyprRenderer->damageWindow(pWindow);
-
-        CSurfacePassElement::SRenderData renderdata = {pMonitor, time};
-        renderdata.pos = realPosition;
-        renderdata.w = std::max(size.x, 5.0);
-        renderdata.h = std::max(size.y, 5.0);
-        renderdata.fadeAlpha = 1.F;
-        renderdata.alpha = 1.F;
-        renderdata.decorate = false;
-        renderdata.roundingPower = 2.0F;
-        renderdata.blur = false;
-        renderdata.pWindow = pWindow;
-        renderdata.clipBox = clipBox;
-        renderdata.useNearestNeighbor = false;
-        renderdata.squishOversized = true;
-        renderdata.surfaceCounter = 0;
-
         pWindow->wlSurface()->resource()->breadthfirst(
-            [&renderdata, &pWindow, &ctx](SP<CWLSurfaceResource> surface, const Vector2D& offset, void*) {
+            [&rectOverride, &clipBox, &ctx, factor](SP<CWLSurfaceResource> surface, const Vector2D& offset, void*) {
                 if (!surface || !surface->m_current.texture)
                     return;
                 if (surface->m_current.size.x < 1 || surface->m_current.size.y < 1)
                     return;
-                renderdata.localPos = offset;
-                renderdata.texture = surface->m_current.texture;
-                renderdata.surface = surface;
-                renderdata.mainSurface = surface == pWindow->wlSurface()->resource();
-                Render::IHyprRenderer::addPassElement(ctx, makeUnique<CSurfacePassElement>(renderdata));
-                renderdata.surfaceCounter++;
+                const CBox box = {
+                    rectOverride.x + offset.x * factor,
+                    rectOverride.y + offset.y * factor,
+                    surface->m_current.size.x * factor,
+                    surface->m_current.size.y * factor,
+                };
+                Render::IHyprRenderer::addPassElement(ctx, makeUnique<CTexPassElement>(CTexPassElement::SRenderData{
+                    .tex     = surface->m_current.texture,
+                    .box     = box,
+                    .a       = OVERLAY_ALPHA,
+                    .clipBox = clipBox,
+                }));
             },
             nullptr);
     }
 
-    void renderLayerStub(Render::CRenderContext& ctx, PHLLS pLayer, PHLMONITOR pMonitor, CBox rectOverride, CBox clipBox, const Time::steady_tp& time) {
+    void renderLayerStub(Render::CRenderContext& ctx, PHLLS pLayer, PHLMONITOR pMonitor, CBox rectOverride, CBox clipBox, double factor) {
         if (!pLayer || !pMonitor || !pLayer->mapped() || !pLayer->m_layerSurface || !pLayer->wlSurface() || !pLayer->wlSurface()->resource())
             return;
 
-        const auto realPosition = pLayer->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
-        const auto size = pLayer->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
-        const float curScaling = rectOverride.w / size.x;
-        if (!(curScaling > 0.F) || !(rectOverride.w > 0 && rectOverride.h > 0))
-            return;
-
-        Render::SRenderModifData renderModif;
-        renderModif.modifs.push_back(std::make_pair(Render::SRenderModifData::eRenderModifType::RMOD_TYPE_TRANSLATE, std::any(pMonitor->m_position + (rectOverride.pos() / curScaling) - realPosition)));
-        renderModif.modifs.push_back(std::make_pair(Render::SRenderModifData::eRenderModifType::RMOD_TYPE_SCALE, std::any(curScaling)));
-        renderModif.enabled = true;
-
-        Render::IHyprRenderer::addPassElement(ctx, makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = renderModif}));
-        Hyprutils::Utils::CScopeGuard reset([&ctx] {
-            Render::IHyprRenderer::addPassElement(ctx, makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
-        });
-
-        CSurfacePassElement::SRenderData renderdata = {pMonitor, time, realPosition};
-        renderdata.fadeAlpha = 1.F;
-        renderdata.alpha = 1.F;
-        renderdata.blur = false;
-        renderdata.surface = pLayer->wlSurface()->resource();
-        renderdata.decorate = false;
-        renderdata.w = size.x;
-        renderdata.h = size.y;
-        renderdata.pLS = pLayer;
-        renderdata.clipBox = clipBox;
-        renderdata.surfaceCounter = 0;
-
         pLayer->wlSurface()->resource()->breadthfirst(
-            [&renderdata, &pLayer, &ctx](SP<CWLSurfaceResource> surface, const Vector2D& offset, void*) {
+            [&rectOverride, &clipBox, &ctx, factor](SP<CWLSurfaceResource> surface, const Vector2D& offset, void*) {
                 if (!surface || !surface->m_current.texture)
                     return;
                 if (surface->m_current.size.x < 1 || surface->m_current.size.y < 1)
                     return;
-                renderdata.localPos = offset;
-                renderdata.texture = surface->m_current.texture;
-                renderdata.surface = surface;
-                renderdata.mainSurface = surface == pLayer->wlSurface()->resource();
-                Render::IHyprRenderer::addPassElement(ctx, makeUnique<CSurfacePassElement>(renderdata));
-                renderdata.surfaceCounter++;
+                const CBox box = {
+                    rectOverride.x + offset.x * factor,
+                    rectOverride.y + offset.y * factor,
+                    surface->m_current.size.x * factor,
+                    surface->m_current.size.y * factor,
+                };
+                Render::IHyprRenderer::addPassElement(ctx, makeUnique<CTexPassElement>(CTexPassElement::SRenderData{
+                    .tex     = surface->m_current.texture,
+                    .box     = box,
+                    .a       = OVERLAY_ALPHA,
+                    .clipBox = clipBox,
+                }));
             },
-            &renderdata);
+            nullptr);
     }
 
     void renderBand(Render::CRenderContext& ctx, CBox box, const CHyprColor& color, CBox clipBox) {
@@ -164,7 +115,7 @@ namespace {
         }));
     }
 
-    void renderWindows(Render::CRenderContext& ctx, PHLWORKSPACE workspace, PHLMONITOR monitor, CBox content, double offsetX, double offsetY, double factor, const Time::steady_tp& time) {
+    void renderWindows(Render::CRenderContext& ctx, PHLWORKSPACE workspace, PHLMONITOR monitor, CBox content, double offsetX, double offsetY, double factor) {
         for (const auto& window : Desktop::windowState()->windows()) {
             if (!window || window->m_workspace != workspace || !window->mapped() || (window->m_state & Desktop::View::WINDOW_STATE_PINNED) || !window->wlSurface() || !window->wlSurface()->resource())
                 continue;
@@ -177,17 +128,17 @@ namespace {
             const double height = size.y * factor;
             if (!(width > 0 && height > 0))
                 continue;
-            renderWindowStub(ctx, window, monitor, {x, y, width, height}, content, time);
+            renderWindowStub(ctx, window, monitor, {x, y, width, height}, content, factor);
         }
     }
 }
 
 namespace Speed {
-    uint64_t monitorAtMouse() {
+    std::optional<uint64_t> monitorAtMouse() {
         const auto monitor = State::monitorState()->query().vec(g_pInputManager->getMouseCoordsInternal()).run();
         if (!monitor)
-            return 0;
-        return monitor->m_id;
+            return std::nullopt;
+        return static_cast<uint64_t>(monitor->m_id);
     }
 
     MonitorPOD monitorInfo(uint64_t monitorId) {
@@ -250,12 +201,23 @@ namespace Speed {
             wsByNum[num] = workspace.lock();
         }
 
-        const auto time = Time::steadyNow();
         int activeWS = 0;
         if (monitor->m_activeWorkspace) {
             const auto activeNumberedID = monitor->m_activeWorkspace->numberedID();
             if (activeNumberedID)
                 activeWS = *activeNumberedID;
+        }
+
+        // The compositor only ticks frame callbacks for windows on the active
+        // workspace, so clients on hidden workspaces stop painting and their
+        // textures freeze. While the preview is open, un-throttle every shown
+        // workspace so all thumbnails stay live; the active one is skipped
+        // because the compositor already ticks it.
+        const auto now = Time::steadyNow();
+        for (int n = 1; n <= 9; n++) {
+            if (!wsByNum[n] || wsByNum[n] == monitor->m_activeWorkspace || wsByNum[n] == monitor->m_activeSpecialWorkspace)
+                continue;
+            g_pHyprRenderer->sendFrameEventsToWorkspace(monitor, wsByNum[n], now);
         }
 
         // Content, per cell: layer surfaces (once, all layers), then windows,
@@ -280,12 +242,12 @@ namespace Speed {
                         size.x * factor,
                         size.y * factor,
                     };
-                    renderLayerStub(ctx, layerSurface, monitor, layerBox, content, time);
+                    renderLayerStub(ctx, layerSurface, monitor, layerBox, content, factor);
                 }
             }
 
             if (wsByNum[cell.ws])
-                renderWindows(ctx, wsByNum[cell.ws], monitor, content, offsetX, offsetY, factor, time);
+                renderWindows(ctx, wsByNum[cell.ws], monitor, content, offsetX, offsetY, factor);
 
             renderWorkspaceLabel(ctx, cell.ws, content, scale, monitorClip);
         }

@@ -10,6 +10,7 @@
 #include <hyprland/src/desktop/DesktopTypes.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace Speed {
@@ -25,10 +26,11 @@ namespace Speed {
         double height = 0.0; // logical
     };
 
-    // Internals entry points (implemented in draw.cpp).
-    uint64_t      monitorAtMouse();
-    MonitorPOD    monitorInfo(uint64_t monitorId);
-    void          wakeMonitor(uint64_t monitorId);
+    // Internals entry points (implemented in draw.cpp). Monitor ids start at
+    // 0, so "not found" must be std::optional, never 0.
+    std::optional<uint64_t> monitorAtMouse();
+    MonitorPOD              monitorInfo(uint64_t monitorId);
+    void                    wakeMonitor(uint64_t monitorId);
     // renderContext is void* to keep Render:: types out of main.cpp; draw.cpp
     // casts it back. renderMonitor is the monitor the stage event fired for,
     // used to guard against drawing into the wrong context.

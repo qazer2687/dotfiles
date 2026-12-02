@@ -4,6 +4,7 @@
 #include <hyprland/src/plugins/PluginAPI.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 /*
@@ -18,7 +19,8 @@
 namespace {
     HANDLE              pHandle = nullptr;
     CHyprSignalListener renderHook;
-    uint64_t            ownerID = 0;
+    CHyprSignalListener workspaceHook;
+    std::optional<uint64_t> ownerID;
     bool                active = false;
 
     // Fixed 3x3 grid, workspace id -> cell, logical monitor coordinates.
@@ -50,13 +52,13 @@ namespace {
     }
 
     void speedOpen() {
-        const uint64_t monitor = Speed::monitorAtMouse();
+        const auto monitor = Speed::monitorAtMouse();
         if (!monitor)
             return;
 
         ownerID = monitor;
         active = true;
-        Speed::wakeMonitor(ownerID);
+        Speed::wakeMonitor(*ownerID);
     }
 
     void speedClose() {
@@ -64,7 +66,8 @@ namespace {
             return;
 
         active = false;
-        Speed::wakeMonitor(ownerID);
+        if (ownerID)
+            Speed::wakeMonitor(*ownerID);
     }
 
     SDispatchResult openDispatch(std::string) {
@@ -88,14 +91,14 @@ namespace {
     }
 
     void onRender(const Event::SRenderStageEvent& event) {
-        if (!active || event.stage != eRenderStage::RENDER_LAST_MOMENT || !event.context)
+        if (!active || !ownerID || event.stage != eRenderStage::RENDER_LAST_MOMENT || !event.context)
             return;
 
-        const Speed::MonitorPOD dims = Speed::monitorInfo(ownerID);
+        const Speed::MonitorPOD dims = Speed::monitorInfo(*ownerID);
         if (dims.width <= 0.0 || dims.height <= 0.0)
             return;
 
-        Speed::draw(&event.context->get(), event.monitor, ownerID, computeGrid(dims.width, dims.height));
+        Speed::draw(&event.context->get(), event.monitor, *ownerID, computeGrid(dims.width, dims.height));
     }
 }
 
@@ -115,11 +118,19 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         onRender(event);
     });
 
+    // Safety close: chords like SUPER+<num> swallow the SUPER_L release, so a
+    // workspace change always ends the preview (speed-dial semantics: picking
+    // a workspace is the commit action).
+    workspaceHook = Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE) {
+        speedClose();
+    });
+
     return {"hyprspeed", "3x3 speed-dial workspace preview", "local", "0.2"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
     renderHook.reset();
+    workspaceHook.reset();
     active = false;
     pHandle = nullptr;
 }
