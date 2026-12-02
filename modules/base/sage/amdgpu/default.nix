@@ -24,7 +24,7 @@
     environment.systemPackages = with pkgs; [
       vulkan-tools
       vulkan-loader
-      nvtopPackages.amd
+      nvtop
     ];
 
     services.xserver.videoDrivers = ["amdgpu"];
