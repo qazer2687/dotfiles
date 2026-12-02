@@ -1,0 +1,19 @@
+{
+  // opencode-mem plugin configuration - managed by home-manager.
+  // The plugin only creates this file when it is missing; it never rewrites it.
+
+  // Mutable state (vector database, embedding model cache) lives in XDG_DATA_HOME,
+  // next to OpenCode's own state in ~/.local/share/opencode.
+  "storagePath": "~/.local/share/opencode-mem/data",
+
+  // Summariser for auto-capture: the local Strata server.
+  "opencodeProvider": "strata",
+  "opencodeModel": "qwen3.8-flash-next-iq3_xxs",
+
+  "autoCaptureEnabled": true,
+
+  // Silent capture: no "memory saved" popups per message, no profile toasts.
+  "showAutoCaptureToasts": false,
+  "showUserProfileToasts": false,
+  "showErrorToasts": true
+}
