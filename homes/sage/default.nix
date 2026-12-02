@@ -1,6 +1,7 @@
 {
   lib,
   pkgs,
+  config,
   ...
 }: {
   imports = [
@@ -36,6 +37,14 @@
   ];
 
   programs.opencode.enable = true;
+
+  # OpenCode V2 takes the Exa web-search key from EXA_API_KEY. The key comes from
+  # the encrypted `secrets/opencode.yaml` (sops block at the bottom of this file).
+  programs.fish.shellInit = ''
+    if test -f ${config.sops.secrets."opencode/exa-api-key".path}
+      set -gx EXA_API_KEY (cat ${config.sops.secrets."opencode/exa-api-key".path})
+    end
+  '';
 
   modules = {
     # Development
@@ -84,5 +93,8 @@
     defaultSopsFormat = "yaml";
     defaultSopsFile = ../../../secrets/default.yaml;
     age.keyFile = "/home/alex/.config/sops/age/keys.txt";
+    secrets."opencode/exa-api-key" = {
+      sopsFile = ../../secrets/opencode.yaml;
+    };
   };
 }
