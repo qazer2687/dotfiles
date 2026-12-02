@@ -51,7 +51,7 @@ in {
           settings.baseURL = "http://127.0.0.1:8080/v1";
           models."qwen3.8-flash-next-iq3_xxs" = {
             modelID = "qwen3.8-flash-next-iq3_xxs";
-            name = "Qwen 3.8 Flash-Next (IQ3_XXS)";
+            name = "Qwen3.8-Flash-Next (IQ3_XXS)";
             limit = {
               context = 131072;
               output = 8192;
@@ -62,13 +62,16 @@ in {
               output = ["text"];
             };
             variants = [
-              {
-                id = "Thinking Disabled";
-                body.reasoning_effort = "none";
-              }
+              { id = "none";   body.reasoning_effort = "none"; }
+              { id = "low";    body.reasoning_effort = "low"; }
+              { id = "medium"; body.reasoning_effort = "medium"; }
+              { id = "xhigh";  body.reasoning_effort = "xhigh"; }
             ];
           };
         };
+        
+        agents.build.model = "strata/qwen3.8-flash-next-iq3_xxs#medium";
+        agents.plan.model = "strata/qwen3.8-flash-next-iq3_xxs#medium";
 
         permissions = [
           {

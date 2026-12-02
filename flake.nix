@@ -20,6 +20,10 @@
     flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     #hyprland.url = "github:hyprwm/Hyprland/c8b5023bb0610be4d1d2987ef05168834b2661ba";
     hyprland.url = "github:hyprwm/Hyprland";
+    hyprexpo = {
+      url = "github:sandwichfarm/hyprexpo";
+      inputs.hyprland.follows = "hyprland";
+    };
 
     nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel/release";
 

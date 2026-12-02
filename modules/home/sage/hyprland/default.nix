@@ -102,11 +102,7 @@ in {
       package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
       portalPackage = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
       configType = "lua";
-      plugins = [
-        (pkgs.callPackage ../../../../packages/hyprspeed {
-          hyprland = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
-        })
-      ];
+      plugins = [inputs.hyprexpo.packages.${pkgs.stdenv.hostPlatform.system}.hyprexpo];
 
       settings = {
         monitor = [
@@ -228,6 +224,13 @@ in {
           }
         ];
 
+        plugin = {
+          hyprexpo = {
+            columns = 3;
+            rows = 3;
+          };
+        };
+
         # Required for enabling tearing.
         window_rule = [
           {
@@ -244,8 +247,7 @@ in {
           (bind' "SUPER + E" (dsp.exec "tofi-run | sh"))
           (bind' "SUPER + Q" dsp.close)
           (bind' "SUPER + F" (dsp.fullscreen 0))
-          (bindOpts' "SUPER_L" (luaFn "if hl.plugin and hl.plugin.speed then hl.plugin.speed.open() end") {})
-          (bindOpts' "SUPER_L" (luaFn "if hl.plugin and hl.plugin.speed then hl.plugin.speed.close() end") {release = true;})
+          (bind' "SUPER_L" (luaFn "if hl.plugin and hl.plugin.hyprexpo then hl.plugin.hyprexpo.expo(\"toggle\") end"))
 
           # Workspace Navigation
           (bind' "SUPER + 1" (dsp.focusWorkspace 1))
