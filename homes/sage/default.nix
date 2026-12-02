@@ -86,6 +86,21 @@
     replays.enable = true;
   };
 
+  # Model servers run at full speed when the machine is idle, and give way to
+  # other programs when they want the CPU (nice 10, CPUWeight 25 of 100).
+  systemd.user.slices.strata = {
+    description = "Low-CPU-priority slice for model servers";
+    config = {
+      CPUWeight = 25;
+      IOWeight = 25;
+    };
+  };
+
+  programs.fish.functions.strata-serve = {
+    description = "Start the Strata server in the low-priority slice";
+    body = ''systemd-run --user --quiet --slice=strata.slice -p Nice=10 /home/alex/.local/bin/strata launch --preset iq3_xxs-64k --no-tui $argv'';
+  };
+
   home.stateVersion = "25.05";
   home.homeDirectory = lib.mkForce "/home/alex";
 

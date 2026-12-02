@@ -92,6 +92,11 @@
         "render"
         "video"
       ];
+
+      # Full speed when nothing else wants the CPU; gives way under load.
+      serviceConfig.Nice = 10;
+      serviceConfig.CPUWeight = 25;
+      serviceConfig.IOWeight = 25;
   
       environment = {
         XDG_CACHE_HOME = "/var/cache/llama-cpp";
