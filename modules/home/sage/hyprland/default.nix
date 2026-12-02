@@ -240,7 +240,9 @@ in {
           (bind' "SUPER + E" (dsp.exec "tofi-run | sh"))
           (bind' "SUPER + Q" dsp.close)
           (bind' "SUPER + F" (dsp.fullscreen 0))
-          (bind' "SUPER_L" (luaFn "if hl.plugin and hl.plugin.hyprexpo then hl.plugin.hyprexpo.expo(\"toggle\") end"))
+          # Hold SUPER_L to show the workspace overview, release to dismiss.
+          (bind' "SUPER_L" (dsp.raw "hyprexpo:expo on"))
+          (bindOpts' "SUPER_L" (dsp.raw "hyprexpo:expo cancel") {released = true;})
 
           # Workspace Navigation
           (bind' "SUPER + 1" (dsp.focusWorkspace 1))
@@ -309,9 +311,31 @@ in {
             hyprexpo = {
               columns = 3,
               rows = 3,
+              -- Manual digit binds below need the raw key events.
+              number_key_mode = "passthrough",
             },
           },
         })
+
+        -- Keyboard navigation while the overview is open (hyprexpo.lol docs).
+        hl.define_submap("hyprexpo", function()
+          hl.bind("left", function() hl.plugin.hyprexpo.kb_focus("left") end)
+          hl.bind("right", function() hl.plugin.hyprexpo.kb_focus("right") end)
+          hl.bind("up", function() hl.plugin.hyprexpo.kb_focus("up") end)
+          hl.bind("down", function() hl.plugin.hyprexpo.kb_focus("down") end)
+          hl.bind("return", function() hl.plugin.hyprexpo.kb_confirm() end)
+          hl.bind("escape", function() hl.plugin.hyprexpo.expo("cancel") end)
+          hl.bind("1", function() hl.plugin.hyprexpo.kb_selecti(1) end)
+          hl.bind("2", function() hl.plugin.hyprexpo.kb_selecti(2) end)
+          hl.bind("3", function() hl.plugin.hyprexpo.kb_selecti(3) end)
+          hl.bind("4", function() hl.plugin.hyprexpo.kb_selecti(4) end)
+          hl.bind("5", function() hl.plugin.hyprexpo.kb_selecti(5) end)
+          hl.bind("6", function() hl.plugin.hyprexpo.kb_selecti(6) end)
+          hl.bind("7", function() hl.plugin.hyprexpo.kb_selecti(7) end)
+          hl.bind("8", function() hl.plugin.hyprexpo.kb_selecti(8) end)
+          hl.bind("9", function() hl.plugin.hyprexpo.kb_selecti(9) end)
+          hl.bind("0", function() hl.plugin.hyprexpo.kb_selecti(10) end)
+        end)
 
         hl.on("hyprland.start", function()
           hl.exec_cmd("hyprlock -q || loginctl terminate-session $XDG_SESSION_ID")
