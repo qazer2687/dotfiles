@@ -68,6 +68,7 @@
     vesktop.enable = true;
     vscode.enable = true;
     zed.enable = true;
+    strata-tray.enable = true;
 
     # Gaming
     mangohud.enable = true;
