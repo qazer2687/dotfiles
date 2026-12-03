@@ -25,6 +25,13 @@ in {
         # there is no window_padding_height option in kitty).
         window_padding_width = 4;
 
+        # kitty adds thin strips at window edges when the window size is not
+        # an exact multiple of the cell size; color them like the adjacent
+        # cell instead of the window background, so apps (opencode) whose
+        # background differs from kitty's don't show a visible band when
+        # their padding is zeroed.
+        padding_fill_strategy = "neighboring_cell";
+
         # Lets `kitty @ set-spacing` work from inside a window (TTY delivery);
         # the opencode fish wrapper drops padding while opencode runs.
         allow_remote_control = "yes";
