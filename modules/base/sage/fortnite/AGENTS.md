@@ -173,7 +173,5 @@ Windows install and other disks for this work.
 - Rebuild everything with `sudo nixos-rebuild switch --flake ~/Projects/dotfiles#sage`
   (home-manager is a NixOS module there; no separate home-manager command).
 - Repo branch: `v9` (tracking `origin/v9`). Work is committed+pushed there.
-- `modules/home/sage/waybar/default.nix` is intentionally left dirty — do not
-  commit or revert it.
 - `/etc/nixos/configuration.nix` on the host is a stale template — **do not edit
   it**; the live config is the flake at `~/Projects/dotfiles`.
