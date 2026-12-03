@@ -307,7 +307,7 @@ in {
           hl.exec_cmd("hyprlock -q || loginctl terminate-session $XDG_SESSION_ID")
           hl.exec_cmd("pamixer --set-volume 50")
           hl.exec_cmd("waybar")
-          # Polkit agent: needed for pkexec (Epic/EAC installers on immutable systems).
+          -- Polkit agent: needed for pkexec (Epic/EAC installers on immutable systems).
           hl.exec_cmd("${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent")
           hl.exec_cmd("${pkgs.wbg}/bin/wbg -s /home/alex/.config/wallpaper/wallpaper.png")
           --hl.exec_cmd('mpvpaper -o "--loop-file=inf" DP-3 /home/alex/.config/wallpaper/wallpaper.mkv')
