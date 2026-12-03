@@ -51,6 +51,22 @@ let
   );
   eacKernel = cachyosKernelPackages.kernel;
 
+  # Chaotic's `modules` output only *symlinks* the binary kernel's module tree, and the
+  # aggregator behind `system.modulesTree` regenerates the kmod index (`depmod`) only when
+  # the version directory is writable - a symlink into the read-only store is not - so the
+  # tree ships without `modules.dep` and the initrd's module closure dies on its first
+  # `modprobe` ("Module ahci not found"). Materialise the tree once so the aggregator can
+  # run its depmod pass (`ahci` & co stay builtin; nvme, amdgpu, ... resolve from their
+  # .ko.zst files, which this kernel's kmod loads).
+  eacModulesTree = pkgs.runCommand "cachyos-eac-modules-tree" { } ''
+    mkdir -p $out/lib/modules
+    for d in ${lib.getOutput "modules" eacKernel}/lib/modules/*/; do
+      mkdir -p "$out/lib/modules/$(basename "$d")"
+      cp -aL "$d/kernel" "$d/modules.builtin" "$d/modules.builtin.modinfo" \
+        "$d/modules.order" "$d/modules.cer" "$out/lib/modules/$(basename "$d")/"
+    done
+  '';
+
   # Kernel options the signed kernel has to carry for EAC v2 (Chaotic-Nyx' own list).
   missingKernelOptions = builtins.filter (option: !eacKernel.config.isYes option) [
     "EFI_STUB"
@@ -243,6 +259,11 @@ in
         # and friends are in-tree and signed by CachyOS.
         boot.kernelPatches = lib.mkForce [ ];
         boot.extraModulePackages = lib.mkForce [ ];
+
+        # The initrd closure and /run/current-system/kernel-modules both come from this
+        # option; point it at the materialised tree (eacModulesTree) so the aggregator
+        # actually runs depmod and both stage 1 and stage 2 can resolve modules.
+        system.modulesTree = [ eacModulesTree ];
 
         # Epic's installer and updater take root through pkexec, which needs a polkit
         # agent in the session; without one the EAC service install fails silently.
