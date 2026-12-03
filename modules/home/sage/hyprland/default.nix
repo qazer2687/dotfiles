@@ -295,8 +295,8 @@ in {
           #   transparent = true;
           # })
 
-          (bindOpts' "SUPER + mouse:273" dsp.resize {mouse = true;})
-          (bindOpts' "SUPER + mouse:272" dsp.drag {mouse = true;})
+          # (bindOpts' "SUPER + mouse:273" dsp.resize {mouse = true;})
+          # (bindOpts' "SUPER + mouse:272" dsp.drag {mouse = true;})
         ];
       };
 
