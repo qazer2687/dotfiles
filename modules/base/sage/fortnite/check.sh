@@ -61,6 +61,14 @@ if grep -qw 'iommu.passthrough=0' /proc/cmdline; then
   ok "iommu.passthrough=0"
 else bad "iommu.passthrough=0 missing from the kernel command line"; fi
 
+# EAC's checker looks for the literal tokens; intel_iommu=on is a no-op on AMD
+# but is still required to be present (same as neoney's reference).
+for token in intel_iommu=on amd_iommu=on; do
+  if grep -qw "$token" /proc/cmdline; then
+    ok "$token"
+  else bad "$token missing from the kernel command line"; fi
+done
+
 if [ "$(cat /sys/module/module/parameters/sig_enforce 2>/dev/null)" = Y ]; then
   ok "module signature enforcement"
 else bad "module.sig_enforce not active"; fi
