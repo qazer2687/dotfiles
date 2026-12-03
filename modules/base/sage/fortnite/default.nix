@@ -243,6 +243,9 @@ in
         boot.kernelParams = lib.mkForce [
           "lockdown=integrity"
           "module.sig_enforce=1"
+          # EAC's cmdline check literally wants intel_iommu=on too, even on AMD where it
+          # is a harmless no-op (no DMAR table); neoney's reference passes both.
+          "intel_iommu=on"
           "amd_iommu=on"
           "iommu.passthrough=0"
           "sysctl.kernel.kexec_load_disabled=1"
