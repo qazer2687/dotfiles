@@ -21,9 +21,9 @@ in {
         font_size = 18;
         bold_font = "PragmataPro";
 
-        # Padding
+        # Padding (a single window_padding_width value sets all four edges;
+        # there is no window_padding_height option in kitty).
         window_padding_width = 4;
-        window_padding_height = 4;
 
         # Lets `kitty @ set-spacing` work from inside a window (TTY delivery);
         # the opencode fish wrapper drops padding while opencode runs.

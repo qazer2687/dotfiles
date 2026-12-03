@@ -144,12 +144,12 @@ in {
       wraps = "opencode";
       body = ''
         if set -q KITTY_WINDOW_ID
-          kitty @ set-spacing --match self padding=0 >/dev/null 2>&1
+          kitty @ set-spacing padding=0 >/dev/null 2>&1
         end
         command opencode $argv
         set -l code $status
         if set -q KITTY_WINDOW_ID
-          kitty @ set-spacing --match self padding=default >/dev/null 2>&1
+          kitty @ set-spacing padding=default >/dev/null 2>&1
         end
         return $code
       '';
