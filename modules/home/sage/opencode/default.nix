@@ -1,6 +1,5 @@
 {
   lib,
-  pkgs,
   config,
   ...
 }: let
@@ -33,9 +32,6 @@ in {
     programs.opencode = {
       enable = true;
 
-      # npx is required for the local context7 MCP server.
-      extraPackages = [ pkgs.nodejs ];
-
       validateFiles.config = true;
 
       settings = {
@@ -50,12 +46,15 @@ in {
         websearch = {provider = "random";};
 
         # Context7 MCP serves up-to-date library docs. OpenCode 2 nests servers
-        # under mcp.servers; {file:...} pulls the key from the sops plaintext at
-        # runtime so it never lands in opencode.json.
+        # under mcp.servers. Use the hosted remote endpoint rather than the
+        # npx @upstash/context7-mcp local server: MCP servers are spawned by
+        # whichever opencode server process is running (the background service,
+        # Zed's own copy), and those environments do not reliably have node on
+        # PATH. {file:...} keeps the key out of opencode.json.
         mcp.servers.context7 = {
-          type = "local";
-          command = [ "npx" "-y" "@upstash/context7-mcp" ];
-          environment.CONTEXT7_API_KEY = "{file:${config.sops.secrets."opencode/context7-api-key".path}}";
+          type = "remote";
+          url = "https://mcp.context7.com/mcp";
+          headers.Authorization = "Bearer {file:${config.sops.secrets."opencode/context7-api-key".path}}";
         };
 
         providers.strata = {
