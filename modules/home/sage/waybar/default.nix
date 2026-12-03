@@ -150,6 +150,34 @@ in {
           border: 1px solid #${scheme.base0E};
           background-color: #${scheme.base01};
         }
+
+        /* Tray right-click menus are GtkMenu toplevels. Waybar loads this sheet at
+           GTK_STYLE_PROVIDER_PRIORITY_USER, so it overrides the GTK theme's rounded menu. */
+        #tray menu, menu {
+          padding: 4px 0;
+          background-color: #${scheme.base00};
+          border: 1px solid #${scheme.base0E};
+          border-radius: 0px;
+          color: #${scheme.base05};
+        }
+
+        #tray menu menuitem, menu menuitem {
+          padding: 4px 12px;
+          border-radius: 0px;
+          background-color: transparent;
+          color: #${scheme.base05};
+        }
+
+        #tray menu menuitem:hover, menu menuitem:hover {
+          background-color: #${scheme.base01};
+          color: #${scheme.base05};
+        }
+
+        #tray menu separator, menu separator {
+          background-color: #${scheme.base02};
+          min-height: 1px;
+          margin: 2px 8px;
+        }
       '';
     };
   };

@@ -23,6 +23,10 @@
 
     nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel/release";
 
+    # Chaotic-Nyx: the CachyOS-signed (Easy Anti-Cheat v2) kernel and systemd-boot.
+    # Only used by modules/base/sage/fortnite.
+    chaotic.url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
+
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
 
     # Personal

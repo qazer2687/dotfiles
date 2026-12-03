@@ -1,5 +1,6 @@
 {
   pkgs,
+  lib,
   inputs,
   ...
 }: {
@@ -75,6 +76,10 @@
       "kernel.panic" = "10";
     };
     kernelPackages = inputs.nix-cachyos-kernel.legacyPackages.x86_64-linux.linuxPackages-cachyos-latest;
+
+    # The shared systemd-boot module disables this for asahi (macOS firmware); this box is
+    # a normal PC and Secure Boot key enrollment needs to write the EFI variables.
+    loader.efi.canTouchEfiVariables = lib.mkForce true;
   };
 
   boot.supportedFilesystems = ["nfs"];
@@ -232,6 +237,7 @@
     gamescope.enable = true;
     opentrack.enable = true;
     beammp.enable = true;
+    fortnite.enable = true; # Easy Anti-Cheat v2 boot specialisation
 
     # AI
     #ollama.enable = true;
