@@ -13,4 +13,5 @@ pkgs: {
   space-grotesk = pkgs.callPackage ./space-grotesk {};
 
   immich-cli = pkgs.callPackage ./immich-cli {};
+  strata-tray = pkgs.callPackage ./strata-tray {};
 }
