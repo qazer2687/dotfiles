@@ -1,5 +1,6 @@
 {
   lib,
+  pkgs,
   config,
   ...
 }: let
@@ -32,6 +33,9 @@ in {
     programs.opencode = {
       enable = true;
 
+      # npx is required for the local context7 MCP server.
+      extraPackages = [ pkgs.nodejs ];
+
       validateFiles.config = true;
 
       settings = {
@@ -44,6 +48,15 @@ in {
         # inherits the environment of the process that starts it, so the keys
         # are exported in fish from the sops plaintext files.
         websearch = {provider = "random";};
+
+        # Context7 MCP serves up-to-date library docs. OpenCode 2 nests servers
+        # under mcp.servers; {file:...} pulls the key from the sops plaintext at
+        # runtime so it never lands in opencode.json.
+        mcp.servers.context7 = {
+          type = "local";
+          command = [ "npx" "-y" "@upstash/context7-mcp" ];
+          environment.CONTEXT7_API_KEY = "{file:${config.sops.secrets."opencode/context7-api-key".path}}";
+        };
 
         providers.strata = {
           name = "Strata";
@@ -115,6 +128,7 @@ in {
       "opencode/tinyfish-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
       "opencode/firecrawl-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
       "opencode/parallel-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
+      "opencode/context7-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
     };
 
     programs.fish.shellInit = lib.concatStringsSep "\n" (map (p: ''
@@ -123,5 +137,23 @@ in {
         end
       '')
       searchProviders);
+
+    # OpenCode wants the full window: drop kitty's padding for the duration of
+    # the session and reset it to the configured value on exit. No-op outside
+    # kitty (or before allow_remote_control is live).
+    programs.fish.functions.opencode = {
+      wraps = "opencode";
+      body = ''
+        if set -q KITTY_WINDOW_ID
+          kitty @ set-spacing --match self padding=0 >/dev/null 2>&1
+        end
+        command opencode $argv
+        set -l code $status
+        if set -q KITTY_WINDOW_ID
+          kitty @ set-spacing --match self padding=default >/dev/null 2>&1
+        end
+        return $code
+      '';
+    };
   };
 }

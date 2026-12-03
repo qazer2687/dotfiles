@@ -25,6 +25,10 @@ in {
         window_padding_width = 4;
         window_padding_height = 4;
 
+        # Lets `kitty @ set-spacing` work from inside a window (TTY delivery);
+        # the opencode fish wrapper drops padding while opencode runs.
+        allow_remote_control = "yes";
+
         # Scrollback
         scrollback_lines = 10000;
 
