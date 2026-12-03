@@ -147,7 +147,7 @@ in
 
     # Their kernel, modules and loader are prebuilt binaries from mirror.cachyos.org.
     nix.settings.substituters = [ "https://nyx-cache.chaotic.cx/" ];
-    nix.settings.trustedPublicKeys = [
+    nix.settings."trusted-public-keys" = [
       "nyx-cache.chaotic.cx:dJxTrgMC3V3cFfyIiBQDQorG6k1LsqurH/srpMSq7qk="
     ];
 
