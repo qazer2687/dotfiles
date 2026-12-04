@@ -235,7 +235,7 @@
     amdgpu.enable = true;
     flatpak.enable = true;
     gamescope.enable = true;
-    opentrack.enable = true;
+    opentrack.enable = false;
     beammp.enable = true;
     fortnite.enable = true; # Easy Anti-Cheat v2 boot specialisation
 
