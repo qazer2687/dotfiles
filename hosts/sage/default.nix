@@ -245,7 +245,7 @@
 
     # AI
     #ollama.enable = true;
-    llamacpp.enable = true;
+    #llamacpp.enable = true;
   };
 
   programs.nix-ld.enable = true;
@@ -257,6 +257,22 @@
   # effect at the next boot, or after `systemctl restart tailscaled`.
   systemd.services.tailscale.restartIfChanged = false;
   systemd.services.tailscaled.restartIfChanged = false;
+
+  # The 5% ext4 root reserve wastes ~93G on a single-user desktop; drop it to 1%.
+  systemd.services.lower-root-reserve = {
+    description = "Ensure / has a 1% ext4 root reserve";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "local-fs.target" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
+    path = [ pkgs.e2fsprogs ];
+    script = ''
+      dev=$(findmnt -no SOURCE /)
+      eval "$(tune2fs -l "$dev" | awk '/^Block count:/{t=$3} /^Reserved block count:/{r=$4} END{print t, r}')"
+      if [ $((r * 100)) -gt "$t" ]; then
+        tune2fs -m 1 "$dev"
+      fi
+    '';
+  };
 
   # Did you read the comment?
   system.stateVersion = "25.05";
