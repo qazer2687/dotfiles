@@ -7,6 +7,10 @@
     ../../modules/home
   ];
 
+  # Apps like Vesktop sometimes replace a managed config file with their own; move the
+  # stray file to .bak and relink instead of failing activation.
+  home-manager.backupFileExtension = "bak";
+
   # Packages
   home.packages = with pkgs; [
     # Programs
