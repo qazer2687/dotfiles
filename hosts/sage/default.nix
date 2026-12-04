@@ -10,6 +10,10 @@
 
   networking.hostName = "sage";
 
+  # Apps like Vesktop sometimes replace a managed config file with their own; move the
+  # stray file aside and relink instead of failing home-manager activation.
+  home-manager.backupFileExtension = "bak";
+
   users.users = {
     alex = {
       isNormalUser = true;
