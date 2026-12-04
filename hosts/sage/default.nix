@@ -264,11 +264,11 @@
     wantedBy = [ "multi-user.target" ];
     after = [ "local-fs.target" ];
     serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
-    path = [ pkgs.e2fsprogs ];
+    path = [ pkgs.e2fsprogs pkgs.util-linux pkgs.gawk ];
     script = ''
       dev=$(findmnt -no SOURCE /)
-      eval "$(tune2fs -l "$dev" | awk '/^Block count:/{t=$3} /^Reserved block count:/{r=$4} END{print t, r}')"
-      if [ $((r * 100)) -gt "$t" ]; then
+      read -r t r <<< "$(tune2fs -l "$dev" | awk '/^ *Block count:/{t=$3} /^ *Reserved block count:/{r=$4} END{print t, r}')"
+      if [ -n "$t" ] && [ $((r * 100)) -gt "$t" ]; then
         tune2fs -m 1 "$dev"
       fi
     '';
