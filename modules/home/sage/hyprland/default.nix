@@ -163,6 +163,7 @@ in {
             # there is only one fullscreen application on a screen.
             direct_scanout = 0;
             new_render_scheduling = true;
+            cm_auto_hdr = 0;
           };
 
           misc = {

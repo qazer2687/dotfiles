@@ -35,22 +35,12 @@ in {
       validateFiles.config = true;
 
       settings = {
-        model = "strata/qwen3.8-flash-next-iq3_xxs";
+        model = "strata/qwen4-35b-a3b-ud-q4_k_xl";
         #plugins = [];
         experimental.todo = true;
 
-        # Built-in web search rotates the keyed providers below and fails over
-        # on rate limits or exhausted quotas. OpenCode 2's background service
-        # inherits the environment of the process that starts it, so the keys
-        # are exported in fish from the sops plaintext files.
         websearch = {provider = "random";};
 
-        # Context7 MCP serves up-to-date library docs. OpenCode 2 nests servers
-        # under mcp.servers. Use the hosted remote endpoint rather than the
-        # npx @upstash/context7-mcp local server: MCP servers are spawned by
-        # whichever opencode server process is running (the background service,
-        # Zed's own copy), and those environments do not reliably have node on
-        # PATH. {file:...} keeps the key out of opencode.json.
         mcp.servers.context7 = {
           type = "remote";
           url = "https://mcp.context7.com/mcp";
@@ -61,9 +51,12 @@ in {
           name = "Strata";
           package = "@opencode/ai/providers/openai-compatible";
           settings.baseURL = "http://127.0.0.1:8080/v1";
+
+
           models."qwen3.8-flash-next-iq3_xxs" = {
             modelID = "qwen3.8-flash-next-iq3_xxs";
             name = "Qwen3.8-Flash-Next (IQ3_XXS)";
+            body.reasoning_effort = "medium";
             limit = {
               context = 131072;
               output = 8192;
@@ -73,17 +66,40 @@ in {
               input = ["text" "image"];
               output = ["text"];
             };
-            variants = [
-              { id = "none";   body.reasoning_effort = "none"; }
-              { id = "low";    body.reasoning_effort = "low"; }
-              { id = "medium"; body.reasoning_effort = "medium"; }
-              { id = "xhigh";  body.reasoning_effort = "xhigh"; }
-            ];
+          };
+
+
+          models."qwen4-35b-a3b-ud-iq4_xs" = {
+            modelID = "qwen4-35b-a3b-ud-iq4_xs";
+            name = "Qwen4-35B-A3B (UD-IQ4_XS)";
+            body.reasoning_effort = "medium";
+            limit = {
+              context = 131072;
+              output = 8192;
+            };
+            capabilities = {
+              tools = true;
+              input = ["text"];
+              output = ["text"];
+            };
+          };
+
+          
+          models."qwen4-35b-a3b-ud-q4_k_xl" = {
+            modelID = "qwen4-35b-a3b-ud-q4_k_xl";
+            name = "Qwen4-35B-A3B (UD-Q4_K_XL)";
+            body.reasoning_effort = "medium";
+            limit = {
+              context = 262144;
+              output = 32768;
+            };
+            capabilities = {
+              tools = true;
+              input = ["text"];
+              output = ["text"];
+            };
           };
         };
-        
-        agents.build.model = "strata/qwen3.8-flash-next-iq3_xxs#medium";
-        agents.plan.model = "strata/qwen3.8-flash-next-iq3_xxs#medium";
 
         permissions = [
           {
@@ -118,6 +134,8 @@ in {
         For any task with more than two steps, first create a todo list with todowrite and update it as you finish each step.
         
         When a requirement is ambiguous or there are several reasonable options, use the question tool with options instead of guessing. When presenting questions that have not been discussed before, explain them before asking.
+
+        Use context7 for understanding APIs and documentation.
       '';
     };
 
@@ -137,9 +155,6 @@ in {
       '')
       searchProviders);
 
-    # OpenCode wants the full window: drop kitty's padding for the duration of
-    # the session and reset it to the configured value on exit. No-op outside
-    # kitty (or before allow_remote_control is live).
     programs.fish.functions.opencode = {
       wraps = "opencode";
       body = ''
