@@ -58,10 +58,15 @@ in {
           ];
           environment = {
             PLAYWRIGHT_MCP_BROWSER = "chrome";
+            # NixOS: Chrome lives in /nix/store rather than a standard
+            # location, so playwright-mcp cannot find it on its own to open
+            # the extension's connect page.
+            PLAYWRIGHT_MCP_EXECUTABLE_PATH = "${pkgs.google-chrome}/bin/google-chrome";
             # Must be set: prevents the nixpkgs wrapper from forcing isolated
             # mode (which overrides --extension) and points at the real Chrome
             # profile where the Playwright Extension is installed.
             PLAYWRIGHT_MCP_USER_DATA_DIR = "${config.home.homeDirectory}/.config/google-chrome";
+            PLAYWRIGHT_MCP_EXTENSION_TOKEN = "{file:${config.sops.secrets."opencode/playwright-extension-token".path}}";
           };
         };
 
@@ -162,6 +167,7 @@ in {
       "opencode/firecrawl-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
       "opencode/parallel-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
       "opencode/context7-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
+      "opencode/playwright-extension-token" = {sopsFile = ../../../../secrets/opencode.yaml;};
     };
 
     programs.fish.shellInit = lib.concatStringsSep "\n" (map (p: ''
