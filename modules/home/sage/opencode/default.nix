@@ -1,6 +1,7 @@
 {
   lib,
   config,
+  pkgs,
   ...
 }: let
   searchProviders = [
@@ -29,6 +30,8 @@ in {
   options.modules.opencode.enable = lib.mkEnableOption "";
 
   config = lib.mkIf config.modules.opencode.enable {
+    home.packages = [pkgs.google-chrome];
+
     programs.opencode = {
       enable = true;
 
@@ -45,6 +48,23 @@ in {
           type = "remote";
           url = "https://mcp.context7.com/mcp";
           headers.Authorization = "Bearer {file:${config.sops.secrets."opencode/context7-api-key".path}}";
+        };
+
+        mcp.servers.playwright = {
+          type = "local";
+          command = [
+            "${pkgs.playwright-mcp}/bin/playwright-mcp"
+            "--extension"
+            "--session-name"
+            "opencode"
+          ];
+          environment = {
+            PLAYWRIGHT_MCP_BROWSER = "chrome";
+            # Must be set: prevents the nixpkgs wrapper from forcing isolated
+            # mode (which overrides --extension) and points at the real Chrome
+            # profile where the Playwright Extension is installed.
+            PLAYWRIGHT_MCP_USER_DATA_DIR = "${config.home.homeDirectory}/.config/google-chrome";
+          };
         };
 
         providers.strata = {
