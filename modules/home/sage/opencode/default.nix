@@ -87,15 +87,14 @@ in {
               output = ["text"];
             };
           };
-
-
-          models."qwen4-35b-a3b-ud-iq4_xs" = {
-            modelID = "qwen4-35b-a3b-ud-iq4_xs";
-            name = "Qwen4-35B-A3B (UD-IQ4_XS)";
+          
+          models."qwen4-35b-a3b-ud-q4_k_xl" = {
+            modelID = "qwen4-35b-a3b-ud-q4_k_xl";
+            name = "Qwen4-35B-A3B (UD-Q4_K_XL)";
             body.reasoning_effort = "medium";
             limit = {
-              context = 131072;
-              output = 8192;
+              context = 262144;
+              output = 32768;
             };
             capabilities = {
               tools = true;
@@ -104,10 +103,9 @@ in {
             };
           };
 
-          
-          models."qwen4-35b-a3b-ud-q4_k_xl" = {
-            modelID = "qwen4-35b-a3b-ud-q4_k_xl";
-            name = "Qwen4-35B-A3B (UD-Q4_K_XL)";
+          models."qwen4-35b-a3b-abliterated" = {
+            modelID = "qwen4-35b-a3b-abliterated";
+            name = "Qwen4-35B-A3B (Abliterated Mix-33G)";
             body.reasoning_effort = "medium";
             limit = {
               context = 262144;
