@@ -55,8 +55,6 @@ in {
           command = [
             "${pkgs.playwright-mcp}/bin/playwright-mcp"
             "--extension"
-            "--session-name"
-            "opencode"
           ];
           environment = {
             PLAYWRIGHT_MCP_BROWSER = "chrome";
