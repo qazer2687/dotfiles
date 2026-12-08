@@ -79,7 +79,6 @@ in {
           models."qwen3.8-flash-next-iq3_xxs" = {
             modelID = "qwen3.8-flash-next-iq3_xxs";
             name = "Qwen3.8-Flash-Next (IQ3_XXS)";
-            body.reasoning_effort = "medium";
             limit = {
               context = 131072;
               output = 8192;
@@ -94,7 +93,6 @@ in {
           models."qwen4-35b-a3b-ud-q4_k_xl" = {
             modelID = "qwen4-35b-a3b-ud-q4_k_xl";
             name = "Qwen4-35B-A3B (UD-Q4_K_XL)";
-            body.reasoning_effort = "medium";
             limit = {
               context = 262144;
               output = 32768;
@@ -109,7 +107,6 @@ in {
           models."qwen4-35b-a3b-abliterated" = {
             modelID = "qwen4-35b-a3b-abliterated";
             name = "Qwen4-35B-A3B (Abliterated Mix-33G)";
-            body.reasoning_effort = "medium";
             limit = {
               context = 262144;
               output = 32768;
