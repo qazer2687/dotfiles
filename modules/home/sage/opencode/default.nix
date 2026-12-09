@@ -104,7 +104,7 @@ in {
             };
           };
 
-          models."qwen4-35b-a3b-compact" = {
+          models."Qwen4-35B-A3B-Compact.strata" = {
             modelID = "Qwen4-35B-A3B-Compact.strata";
             name = "Qwen4-35B-A3B (Compact)";
             limit = {
