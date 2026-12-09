@@ -270,7 +270,7 @@ in {
           (bind' "SUPER + right" (dsp.raw "cyclenext"))
           (bind' "SUPER + up" (dsp.raw "cyclenext prev"))
           (bind' "SUPER + down" (dsp.raw "cyclenext"))
-          (bind' "SUPER + space" (dsp.layout "swapwithmaster"))
+          (bind' "SUPER + space" dsp.float)
 
           # Window Manipulation
           (bind' "SUPER + SHIFT + left" (dsp.layout "mfact -0.05"))
@@ -296,8 +296,8 @@ in {
           #   transparent = true;
           # })
 
-          # (bindOpts' "SUPER + mouse:273" dsp.resize {mouse = true;})
-          # (bindOpts' "SUPER + mouse:272" dsp.drag {mouse = true;})
+          (bindOpts' "SUPER + mouse:273" dsp.resize {mouse = true;})
+          (bindOpts' "SUPER + mouse:272" dsp.drag {mouse = true;})
         ];
       };
 
