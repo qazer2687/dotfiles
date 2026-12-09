@@ -104,6 +104,20 @@ in {
             };
           };
 
+          models."qwen4-35b-a3b-compact" = {
+            modelID = "Qwen4-35B-A3B-Compact.strata";
+            name = "Qwen4-35B-A3B (Compact)";
+            limit = {
+              context = 262144;
+              output = 32768;
+            };
+            capabilities = {
+              tools = true;
+              input = ["text"];
+              output = ["text"];
+            };
+          };
+
           models."qwen4-35b-a3b-abliterated" = {
             modelID = "qwen4-35b-a3b-abliterated";
             name = "Qwen4-35B-A3B (Abliterated Mix-33G)";
