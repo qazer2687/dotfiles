@@ -3,7 +3,7 @@
   stdenv,
   pkg-config,
   glib,
-  librsvg,
+  imagemagick,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
@@ -13,7 +13,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [
     pkg-config
-    librsvg
+    imagemagick
   ];
   buildInputs = [ glib ];
 
@@ -38,21 +38,17 @@ stdenv.mkDerivation (finalAttrs: {
     install -Dm755 strata-tray -t $out/bin
 
     # Waybar looks for <IconName>.png in IconThemePath/hicolor/<size>/<context>/, closest size to
-    # the bar's icon-size first, then in IconThemePath itself. A "scalable" folder is deliberately
-    # left out: it matches every size, and gdk-pixbuf is not guaranteed to load the SVG there.
+    # the bar's icon-size first, then in IconThemePath itself. The marks are hand-drawn 48x48
+    # PNGs (strata-enabled.png serves, strata-disabled.png does not), resized down from there.
     for size in 16 24 32 48 64; do
       dir="$out/share/strata-tray/hicolor/''${size}x''${size}/apps"
       mkdir -p "$dir"
-      rsvg-convert -w "$size" -h "$size" -o "$dir/strata.png" strata-mark.svg
-      rsvg-convert -w "$size" -h "$size" -o "$dir/strata-idle.png" strata-mark-idle.svg
+      magick strata-enabled.png -resize ''${size}x''${size} "$dir/strata.png"
+      magick strata-disabled.png -resize ''${size}x''${size} "$dir/strata-idle.png"
     done
 
-    rsvg-convert -w 96 -h 96 -o "$out/share/strata-tray/strata.png" strata-mark.svg
-    rsvg-convert -w 96 -h 96 -o "$out/share/strata-tray/strata-idle.png" strata-mark-idle.svg
-
-    # The marks themselves, so the rasters can be regenerated or restyled.
-    install -Dm644 strata-mark.svg "$out/share/strata-tray/strata.svg"
-    install -Dm644 strata-mark-idle.svg "$out/share/strata-tray/strata-idle.svg"
+    magick strata-enabled.png -resize 96x96 "$out/share/strata-tray/strata.png"
+    magick strata-disabled.png -resize 96x96 "$out/share/strata-tray/strata-idle.png"
 
     runHook postInstall
   '';

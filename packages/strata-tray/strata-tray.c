@@ -1,13 +1,13 @@
 /*
- * strata-tray - a tray icon (freedesktop StatusNotifierItem) whose menu starts and stops a
- * `strata launch` server.
+ * strata-tray - a tray icon (freedesktop StatusNotifierItem) whose menu starts and stops the
+ * models a `strata launch` setup knows about.
  *
  * It exports an item and a com.canonical.dbusmenu menu on the session bus, which any SNI host
- * (waybar's `tray` module among them) shows as an icon with a two-entry menu. It only speaks
- * D-Bus and the shell commands it is given on the command line: it knows nothing about strata's
- * code and starts nothing until a menu entry is clicked, so the tray can autostart at boot without
- * loading a model. A `strata launch --status` poll keeps the icon, the tooltip and which entries
- * are greyed out honest about whether the server is up.
+ * (waybar's `tray` module among them) shows as an icon. It only speaks D-Bus and the shell
+ * commands it is given on the command line: it knows nothing about strata's code and starts
+ * nothing until a menu entry is clicked, so the tray can autostart at boot without loading a
+ * model. A list command fills the menu with one entry per model; a `strata launch --status`
+ * poll keeps the icon, the tooltip and which entries are greyed out honest about what is up.
  *
  * Build: cc strata-tray.c $(pkg-config --cflags --libs gio-2.0) -DICON_DIR='"/store/.../share/strata-tray"'
  */
@@ -27,8 +27,9 @@
 #define ITEM_ID "strata"
 #define ITEM_TITLE "Strata"
 #define ID_ROOT 0
-#define ID_START 1
-#define ID_STOP 2
+/* Model entries get IDs 1..N in list order; the stop entry keeps a fixed ID far above any
+ * plausible list length so the two can never collide. */
+#define ID_STOP 1000
 
 #ifndef ICON_DIR
 #define ICON_DIR "."
@@ -46,15 +47,19 @@
 typedef struct {
   GMainLoop *loop;
   GDBusConnection *bus;
-  const char *start_cmd;  /* what the "Start Strata" entry runs */
+  const char *list_cmd;   /* what prints the models the menu offers */
+  const char *start_tmpl; /* what a model entry runs; %s is replaced with the model name */
   const char *stop_cmd;   /* what the "Stop Strata" entry runs */
   const char *status_cmd; /* what the status poll runs */
-  const char *preset;     /* the launch name to look for in that output; may be NULL */
   gint interval;          /* seconds between status checks */
-  gboolean serving;       /* the last status check found this launch up */
+  gboolean serving;       /* the last status check found something serving */
   gboolean checked;       /* a status check has answered: the state is known */
   char *status_line;      /* the line the status command printed, shown in the tooltip */
   gboolean checking;      /* a status command is in flight */
+  GHashTable *serving_models; /* names the last status report found serving */
+  GPtrArray *models;      /* the model names the menu lists, in order */
+  gboolean listed;        /* a list command has answered at least once */
+  gboolean listing;       /* a list command is in flight */
   gboolean registered;    /* the watcher accepted our item */
   guint poll_id;
   guint retry_id;
@@ -70,19 +75,25 @@ static const char *tooltip_text(void) {
   return app.checked ? "not serving" : "status unknown";
 }
 
+static const char *model_name(gint id) { return g_ptr_array_index(app.models, id - 1); }
+
+static gboolean is_model(gint id) {
+  return id >= 1 && (guint)id <= app.models->len;
+}
+
 static const char *item_label(gint id) {
-  if (id == ID_START) return "Start Strata";
   if (id == ID_STOP) return "Stop Strata";
+  if (is_model(id)) return model_name(id);
   return ITEM_TITLE;
 }
 
-static gboolean is_item(gint id) { return id == ID_START || id == ID_STOP; }
+static gboolean is_item(gint id) { return id == ID_STOP || is_model(id); }
 
 /* An entry is greyed out only once the state is known; both commands are safe to run either way. */
 static gboolean item_enabled(gint id) {
   if (!app.checked) return TRUE;
-  if (id == ID_START) return !app.serving;
   if (id == ID_STOP) return app.serving;
+  if (is_model(id)) return !g_hash_table_contains(app.serving_models, model_name(id));
   return TRUE;
 }
 
@@ -110,7 +121,7 @@ static void add_item_props(GVariantBuilder *props, gint id, const gchar *const *
   }
 }
 
-/* A dbusmenu layout node (i a{sv} av): our two entries hang straight off the root. */
+/* A dbusmenu layout node (i a{sv} av): the models hang straight off the root, then the stop entry. */
 static GVariant *menu_node(gint id, const gchar *const *wanted, gsize n_wanted) {
   GVariantBuilder props;
   GVariantBuilder kids;
@@ -119,7 +130,8 @@ static GVariant *menu_node(gint id, const gchar *const *wanted, gsize n_wanted) 
   add_item_props(&props, id, wanted, n_wanted);
   g_variant_builder_init(&kids, G_VARIANT_TYPE("av"));
   if (id == ID_ROOT) {
-    g_variant_builder_add(&kids, "v", menu_node(ID_START, wanted, n_wanted));
+    for (guint i = 0; i < app.models->len; i++)
+      g_variant_builder_add(&kids, "v", menu_node((gint)i + 1, wanted, n_wanted));
     g_variant_builder_add(&kids, "v", menu_node(ID_STOP, wanted, n_wanted));
   }
   return g_variant_new("(ia{sv}av)", id, &props, &kids);
@@ -154,7 +166,7 @@ static void run_command(const char *cmd) {
   g_timeout_add_once(10000, check_soon, NULL);
 }
 
-static void publish_state(gboolean serving, const char *line) {
+static void publish_state(gboolean serving, const char *line, GHashTable *serving_models) {
   gboolean first_check = !app.checked;
   gboolean icon_changed = serving != app.serving;
   gboolean text_changed = g_strcmp0(line, app.status_line) != 0;
@@ -163,6 +175,9 @@ static void publish_state(gboolean serving, const char *line) {
   g_free(app.status_line);
   app.status_line = line != NULL ? g_strdup(line) : NULL;
   app.checked = TRUE;
+  g_hash_table_unref(app.serving_models);
+  app.serving_models =
+      serving_models != NULL ? serving_models : g_hash_table_new(g_str_hash, g_str_equal);
 
   if (icon_changed) g_dbus_connection_emit_signal(app.bus, NULL, ITEM_PATH, SNI_IFACE, "NewIcon", NULL, NULL);
   if (text_changed) g_dbus_connection_emit_signal(app.bus, NULL, ITEM_PATH, SNI_IFACE, "NewToolTip", NULL, NULL);
@@ -180,12 +195,12 @@ static void status_check_done(GObject *source, GAsyncResult *result, gpointer da
   g_autoptr(GBytes) out = NULL;
 
   app.checking = FALSE;
-  if (!g_subprocess_communicate_finish(sp, result, &out, NULL, &err)) {
-    g_printerr("strata-tray: the status command failed: %s\n", err != NULL ? err->message : "?");
-    return;
-  }
-  if (!g_subprocess_get_if_exited(sp) || g_subprocess_get_exit_status(sp) != 0) {
-    g_printerr("strata-tray: the status command exited with an error.\n");
+  if (!g_subprocess_communicate_finish(sp, result, &out, NULL, &err) ||
+      !g_subprocess_get_if_exited(sp) || g_subprocess_get_exit_status(sp) != 0) {
+    /* A report that never arrived means nothing known is serving: the icon goes dim rather
+     * than holding a state nobody vouches for. */
+    g_printerr("strata-tray: the status command failed; showing not serving.\n");
+    publish_state(FALSE, NULL, NULL);
     return;
   }
 
@@ -194,23 +209,18 @@ static void status_check_done(GObject *source, GAsyncResult *result, gpointer da
   g_autofree char *text = g_strndup(bytes != NULL ? bytes : "", size);
   g_auto(GStrv) lines = g_strsplit_set(text, "\r\n", -1);
   const char *match = NULL;
+  GHashTable *serving = g_hash_table_new(g_str_hash, g_str_equal);
 
   /* `strata launch --status` prints one line per running launch: "<name>: <state> at <url>". */
   for (gchar **line = lines; *line != NULL; line++) {
     const char *text_line = g_strstrip(*line);
-    if (*text_line == '\0') continue;
-    if (app.preset != NULL) {
-      gsize n = strlen(app.preset);
-      if (g_str_has_prefix(text_line, app.preset) && text_line[n] == ':') {
-        match = text_line;
-        break;
-      }
-    } else if (g_strstr_len(text_line, -1, ": ") != NULL && g_strstr_len(text_line, -1, " at ") != NULL) {
-      match = text_line;
-      break;
-    }
+    const char *colon = strstr(text_line, ": ");
+    if (colon == NULL || strstr(colon, " at ") == NULL) continue;
+    g_autofree char *name = g_strndup(text_line, (gsize)(colon - text_line));
+    g_hash_table_add(serving, g_strdup(name));
+    if (match == NULL) match = text_line;
   }
-  publish_state(match != NULL, match);
+  publish_state(g_hash_table_size(serving) > 0, match, serving);
 }
 
 static void start_status_check(void) {
@@ -231,6 +241,68 @@ static void start_status_check(void) {
 static gboolean poll_tick(gpointer data) {
   start_status_check();
   return G_SOURCE_CONTINUE;
+}
+
+/* ---------------------------------------------------------------- the model list */
+
+static void refresh_model_list(void);
+
+static void list_done(GObject *source, GAsyncResult *result, gpointer data) {
+  GSubprocess *sp = G_SUBPROCESS(source);
+  g_autoptr(GError) err = NULL;
+  g_autoptr(GBytes) out = NULL;
+
+  app.listing = FALSE;
+  if (!g_subprocess_communicate_finish(sp, result, &out, NULL, &err) ||
+      !g_subprocess_get_if_exited(sp) || g_subprocess_get_exit_status(sp) != 0) {
+    g_printerr("strata-tray: the list command failed; keeping the last list.\n");
+    return;
+  }
+
+  gsize size = 0;
+  const char *bytes = out != NULL ? g_bytes_get_data(out, &size) : NULL;
+  g_autofree char *text = g_strndup(bytes != NULL ? bytes : "", size);
+  g_auto(GStrv) lines = g_strsplit_set(text, "\r\n", -1);
+
+  /* One model per line; the first whitespace-separated field is its name (`strata launch
+   * --list-presets` prints a table whose first column is the name the start command wants). */
+  g_autoptr(GPtrArray) models = g_ptr_array_new_with_free_func(g_free);
+  for (gchar **line = lines; *line != NULL; line++) {
+    const char *text_line = g_strstrip(*line);
+    if (*text_line == '\0') continue;
+    gsize n = strcspn(text_line, " \t");
+    if (n == 0) continue;
+    g_ptr_array_add(models, g_strndup(text_line, n));
+  }
+
+  gboolean changed = !app.listed || models->len != app.models->len;
+  for (guint i = 0; i < models->len && !changed; i++)
+    changed = strcmp(model_name((gint)i + 1), g_ptr_array_index(models, i)) != 0;
+  if (!changed) return;
+
+  g_ptr_array_unref(app.models);
+  app.models = g_ptr_array_ref(models);
+  app.listed = TRUE;
+
+  /* The host may be showing a stale menu: ask it to read the new layout. */
+  app.menu_revision++;
+  g_dbus_connection_emit_signal(app.bus, NULL, MENU_PATH, MENU_IFACE, "LayoutUpdated",
+                                g_variant_new("(ui)", app.menu_revision, ID_ROOT), NULL);
+}
+
+static void refresh_model_list(void) {
+  g_autoptr(GError) err = NULL;
+  g_autoptr(GSubprocess) sp = NULL;
+
+  if (app.listing || app.list_cmd == NULL || *app.list_cmd == '\0') return;
+  app.listing = TRUE;
+  sp = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE, &err, "/bin/sh", "-c", app.list_cmd, NULL);
+  if (sp == NULL) {
+    app.listing = FALSE;
+    g_printerr("strata-tray: could not run the list command: %s\n", err->message);
+    return;
+  }
+  g_subprocess_communicate_async(sp, NULL, NULL, list_done, NULL);
 }
 
 /* ---------------------------------------------------------------- the D-Bus objects */
@@ -293,9 +365,28 @@ static void add_props(GVariantBuilder *dict, const char *iface) {
     g_variant_builder_add(dict, "{sv}", names[i], property_value(iface, names[i]));
 }
 
+/* Fill the start template's %s with the clicked model's name. */
+static void click_model(gint id) {
+  const char *name = model_name(id);
+  const char *hole = app.start_tmpl != NULL ? strstr(app.start_tmpl, "%s") : NULL;
+
+  if (app.start_tmpl == NULL || *app.start_tmpl == '\0') {
+    g_printerr("strata-tray: no start command.\n");
+    return;
+  }
+  if (hole == NULL) {
+    g_printerr("strata-tray: the start command has no %%s for the model name.\n");
+    return;
+  }
+  g_autoptr(GString) cmd = g_string_new_len(app.start_tmpl, (gsize)(hole - app.start_tmpl));
+  g_string_append(cmd, name);
+  g_string_append(cmd, hole + 2);
+  run_command(cmd->str);
+}
+
 static void handle_click(gint id) {
-  if (id == ID_START) run_command(app.start_cmd);
-  else if (id == ID_STOP) run_command(app.stop_cmd);
+  if (id == ID_STOP) run_command(app.stop_cmd);
+  else if (is_model(id)) click_model(id);
 }
 
 static void on_method_call(GDBusConnection *bus, const char *sender, const char *path,
@@ -351,13 +442,21 @@ static void on_method_call(GDBusConnection *bus, const char *sender, const char 
     g_autoptr(GVariant) wanted = g_variant_get_child_value(arguments, 1);
     g_autofree const gchar **names = g_variant_get_strv(wanted, NULL);
     GVariantBuilder out;
+    GVariantBuilder props;
     g_variant_builder_init(&out, G_VARIANT_TYPE("a(ia{sv})"));
-    for (gint id = ID_ROOT; id <= ID_STOP; id++) {
-      GVariantBuilder props;
+
+    g_variant_builder_init(&props, G_VARIANT_TYPE("a{sv}"));
+    add_item_props(&props, ID_ROOT, names, g_strv_length((gchar **)names));
+    g_variant_builder_add(&out, "(ia{sv})", ID_ROOT, &props);
+    for (guint i = 0; i < app.models->len; i++) {
       g_variant_builder_init(&props, G_VARIANT_TYPE("a{sv}"));
-      add_item_props(&props, id, names, g_strv_length((gchar **)names));
-      g_variant_builder_add(&out, "(ia{sv})", id, &props);
+      add_item_props(&props, (gint)i + 1, names, g_strv_length((gchar **)names));
+      g_variant_builder_add(&out, "(ia{sv})", (gint)i + 1, &props);
     }
+    g_variant_builder_init(&props, G_VARIANT_TYPE("a{sv}"));
+    add_item_props(&props, ID_STOP, names, g_strv_length((gchar **)names));
+    g_variant_builder_add(&out, "(ia{sv})", ID_STOP, &props);
+
     g_dbus_method_invocation_return_value(call, g_variant_new("(a(ia{sv}))", &out));
     return;
   }
@@ -402,12 +501,14 @@ static void on_method_call(GDBusConnection *bus, const char *sender, const char 
   }
 
   if (g_str_equal(method, "AboutToShow")) {
-    start_status_check(); /* the host wants fresh entries: ask now, not on the next tick */
+    refresh_model_list(); /* the host wants fresh entries: ask now, not on the next tick */
+    start_status_check();
     g_dbus_method_invocation_return_value(call, g_variant_new("(b)", FALSE));
     return;
   }
 
   if (g_str_equal(method, "AboutToShowGroup")) {
+    refresh_model_list();
     start_status_check();
     GVariantBuilder needed;
     GVariantBuilder errors;
@@ -547,10 +648,10 @@ static void export_object(const char *path, GDBusNodeInfo *info, const char *ifa
 }
 
 static GOptionEntry entries[] = {
-    {"start", 0, 0, G_OPTION_ARG_STRING, &app.start_cmd, "command the \"Start Strata\" entry runs", "CMD"},
+    {"list", 0, 0, G_OPTION_ARG_STRING, &app.list_cmd, "command that lists the models to offer", "CMD"},
+    {"start", 0, 0, G_OPTION_ARG_STRING, &app.start_tmpl, "command a model entry runs, with %s for the name", "CMD"},
     {"stop", 0, 0, G_OPTION_ARG_STRING, &app.stop_cmd, "command the \"Stop Strata\" entry runs", "CMD"},
     {"status", 0, 0, G_OPTION_ARG_STRING, &app.status_cmd, "command that reports what is serving", "CMD"},
-    {"preset", 0, 0, G_OPTION_ARG_STRING, &app.preset, "launch name to look for in that report", "NAME"},
     {"status-interval", 0, 0, G_OPTION_ARG_INT, &app.interval, "seconds between status checks (default 15)", "SECS"},
     {NULL, 0, 0, 0, NULL, NULL, NULL},
 };
@@ -568,6 +669,9 @@ int main(int argc, char **argv) {
     return 1;
   }
   if (app.interval <= 0) app.interval = 15;
+
+  app.models = g_ptr_array_new_with_free_func(g_free);
+  app.serving_models = g_hash_table_new(g_str_hash, g_str_equal);
 
   app.loop = g_main_loop_new(NULL, FALSE);
   app.bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, &err);
@@ -595,6 +699,7 @@ int main(int argc, char **argv) {
                                     G_DBUS_SIGNAL_FLAGS_NONE, on_name_owner_changed, NULL, NULL);
 
   if (try_register(NULL) == G_SOURCE_CONTINUE) schedule_register();
+  refresh_model_list(); /* the menu can be filled before any tray host shows up */
   app.poll_id = g_timeout_add(app.interval * 1000, poll_tick, NULL);
 
   g_main_loop_run(app.loop);

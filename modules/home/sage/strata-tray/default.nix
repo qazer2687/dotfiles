@@ -13,10 +13,10 @@ in {
       default = "/home/alex/.local/bin/strata";
       description = "The strata command the tray shells out to.";
     };
-    preset = lib.mkOption {
+    workingDirectory = lib.mkOption {
       type = lib.types.str;
-      default = "iq3_xxs-128k";
-      description = "The saved `strata launch` preset the menu starts.";
+      default = "/home/alex/Strata";
+      description = "Working directory the tray and the commands it spawns run from.";
     };
     statusInterval = lib.mkOption {
       type = lib.types.ints.positive;
@@ -37,16 +37,18 @@ in {
       };
       Service = {
         Type = "simple";
+        WorkingDirectory = cfg.workingDirectory;
         ExecStart = lib.escapeShellArgs [
           (lib.getExe pkgs.strata-tray)
+          "--list"
+          "${cfg.strataPath} launch --list-presets"
+          # %%s: systemd expands specifiers in ExecStart, so the program gets a literal %s.
           "--start"
-          "${cfg.strataPath} launch --preset ${cfg.preset} --no-tui"
+          "${cfg.strataPath} launch --preset %%s --no-tui"
           "--stop"
           "${cfg.strataPath} launch --stop"
           "--status"
           "${cfg.strataPath} launch --status"
-          "--preset"
-          cfg.preset
           "--status-interval"
           (toString cfg.statusInterval)
         ];
