@@ -62,7 +62,6 @@
     mako.enable = true;
     tofi.enable = true;
     clipboard.enable = true;
-    zram.enable = true;
 
     # Applications
     firefox.enable = true;

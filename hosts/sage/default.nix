@@ -231,6 +231,7 @@
     tailscale.enable = true;
     easyeffects.enable = true;
     keyd.enable = true;
+    zram.enable = true;
 
     # Gaming
     gamemode.enable = true;
