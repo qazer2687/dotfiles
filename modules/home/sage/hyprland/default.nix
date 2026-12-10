@@ -71,16 +71,19 @@
   bind' = keys: dsp: {_args = [keys dsp];};
   bindOpts' = keys: dsp: opts: {_args = [keys dsp opts];};
 
-  # Win95-patched hyprbars: square beveled title-bar buttons, drawn maximize
-  # glyph, and gray inactive bar/title colors. Source comes from the pinned
-  # hyprland-plugins flake input; the patches live in ./hyprbars-win95/ and
-  # must be re-checked whenever the hyprland input is updated.
+  # Win95-patched hyprbars: square beveled title-bar buttons (exact
+  # Chicago95 window_button_normal.png sprite structure + glyph pixel maps),
+  # drawn maximize glyph, and gray inactive bar/title colors. Source comes
+  # from the pinned hyprland-plugins flake input; the patches live in
+  # ./hyprbars-win95/ and must be re-checked whenever the hyprland input is
+  # updated.
   hyprbarsSrc = pkgs.runCommandLocal "hyprbars-win95-src" {nativeBuildInputs = [pkgs.patch];} ''
     cp -r ${inputs.hyprland-plugins}/hyprbars $out
     chmod -R u+w $out
     cd $out
     patch -p1 < ${./hyprbars-win95/0001-win95-square-beveled-buttons.patch}
     patch -p1 < ${./hyprbars-win95/0002-win95-inactive-bar-title-colors.patch}
+    patch -p1 < ${./hyprbars-win95/0003-win95-exact-sprite-bevel-and-glyphs.patch}
   '';
 
   hyprbars =
@@ -147,11 +150,13 @@ in {
             gaps_in = 1;
             gaps_out = 2;
 
-            # Win95 frame: navy when active, gray when inactive
-            # (COLOR_ACTIVEBORDER / COLOR_INACTIVEBORDER).
-            border_size = 2;
-            "col.active_border" = "rgb(000080)";
-            "col.inactive_border" = "rgb(808080)";
+            # Win95 window edge: the only edge spec in Chicago95 is the 1px
+            # #a0a0a0 ring around focused captions (cinnamon
+            # background-assets/bg-2.png; cinnamon.css .window-border is
+            # 0px). Copied verbatim, both focus states.
+            border_size = 1;
+            "col.active_border" = "rgb(a0a0a0)";
+            "col.inactive_border" = "rgb(a0a0a0)";
 
             resize_on_border = true;
             allow_tearing = true;
@@ -328,8 +333,11 @@ in {
         -- Add extra config here...
 
         -- Win95 title bars (patched hyprbars plugin). Navy bar when focused,
-        -- gray when not; white/silver bold MS Sans Serif title, left-aligned;
-        -- square beveled gray buttons on the right.
+        -- gray when not (gtk.css window_title_bg_color #000080 /
+        -- inactive_title_bg_color #808080); white/silver bold MS Sans Serif
+        -- title, left-aligned (cinnamon.css .window-caption: 9pt bold,
+        -- padding 6px 8px -> 8px horizontal here); square beveled gray
+        -- buttons on the right using the exact Chicago95 sprite structure.
         hl.config({
           plugin = {
             hyprbars = {
@@ -342,37 +350,42 @@ in {
               bar_text_size = 20, -- px; matches the taskbar bitmap font strike
               bar_text_weight = "bold",
               bar_text_align = "left", -- Win95 titles are left-aligned
-              bar_padding = 4,
-              bar_button_padding = 2,
-              inactive_button_color = "rgb(808080)",
+              bar_padding = 8, -- cinnamon .window-caption padding-left: 8px
+              bar_button_padding = 0, -- Win95 caption buttons form a tight group
+              -- inactive_button_color unset on purpose: gtk-windowbuttons.css
+              -- uses the same button sprite for :backdrop, so button faces
+              -- stay #c0c0c0 when the window is unfocused.
             },
           },
         })
 
         -- Buttons render right-to-left: close, maximize, minimize.
-        -- The maximize glyph is drawn by the plugin (not a font glyph);
+        -- size/height are the exact Chicago95 sprite content dimensions
+        -- (gtk-3.0/buttons/window_button_normal.png: 16x14 content); at
+        -- scale 1 the plugin draws them 1:1, pixel-perfect. Glyphs are drawn
+        -- by the plugin from the sprites' pixel maps (patch 0003);
         -- Hyprland has no minimize dispatch, so that button is decorative.
         hl.plugin.hyprbars.add_button({
           bg_color = "rgb(c0c0c0)",
           fg_color = "rgb(000000)",
-          size = 26,
-          height = 20,
+          size = 16,
+          height = 14,
           icon = "X",
           action = [[hyprctl dispatch 'hl.dsp.window.close()']],
         })
         hl.plugin.hyprbars.add_button({
           bg_color = "rgb(c0c0c0)",
           fg_color = "rgb(000000)",
-          size = 26,
-          height = 20,
+          size = 16,
+          height = 14,
           icon = "□",
           action = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']],
         })
         hl.plugin.hyprbars.add_button({
           bg_color = "rgb(c0c0c0)",
           fg_color = "rgb(000000)",
-          size = 26,
-          height = 20,
+          size = 16,
+          height = 14,
           icon = "_",
           action = "true",
         })
