@@ -1,0 +1,272 @@
+diff -ruN s3/barDeco.cpp s4/barDeco.cpp
+--- s3/barDeco.cpp	2026-12-10 04:28:08.792873790 +0000
++++ s4/barDeco.cpp	2026-12-10 16:26:44.281875025 +0000
+@@ -11,6 +11,7 @@
+ #include <hyprland/src/helpers/MiscFunctions.hpp>
+ #include <hyprland/src/keybinds/Manager.hpp>
+ #include <hyprland/src/managers/SeatManager.hpp>
++#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
+ #include <hyprland/src/managers/input/InputManager.hpp>
+ #include <hyprland/src/render/Renderer.hpp>
+ #include <hyprland/src/config/ConfigManager.hpp>
+@@ -461,39 +462,42 @@
+         noScaleOffset += BARBUTTONPADDING + button.size;
+ 
+         // Win95: caption glyphs are drawn from the exact pixel maps of
+-        // Chicago95's gtk-3.0/buttons/{close,maximize,minimize}_normal.png
+-        // (coordinates in the 16x14 button space) instead of font glyphs,
+-        // which fall back or render the wrong shape.
++        // Chicago95's metacity-1/{close,maximize,minimize}_normal.png
++        // (16x16 button space). The sprites' visible 16x14 content maps 1:1
++        // onto the button with a +1 row offset -- button rows 0/1/14/15 are
++        // the bevel rows renderBarButtons already draws, and the extra two
++        // face rows stay empty -- so every glyph pixel lands where the
++        // sprite puts it. Font glyphs fall back or render the wrong shape.
+         {
+             struct Run {
+                 int row, c0, c1;
+             };
+-            // close_normal.png: X, rows 3-9, 2px-thick diagonals
++            // close_normal.png: X, rows 4-10, 2px-thick diagonals
+             static const Run GLYPH_CLOSE[] = {
+-                {3, 4, 5}, {3, 10, 11},
+-                {4, 5, 6}, {4, 9, 10},
+-                {5, 6, 9},
+-                {6, 7, 8},
+-                {7, 6, 9},
+-                {8, 5, 6}, {8, 9, 10},
+-                {9, 4, 5}, {9, 10, 11},
++                {4, 4, 5}, {4, 10, 11},
++                {5, 5, 6}, {5, 9, 10},
++                {6, 6, 9},
++                {7, 7, 8},
++                {8, 6, 9},
++                {9, 5, 6}, {9, 9, 10},
++                {10, 4, 5}, {10, 10, 11},
+             };
+-            // maximize_normal.png: square outline, rows 2-10, cols 3-11,
++            // maximize_normal.png: square outline, rows 3-11, cols 3-11,
+             // 2px-thick top bar
+             static const Run GLYPH_MAXIMIZE[] = {
+-                {2, 3, 11}, {3, 3, 11},
+-                {4, 3, 3}, {4, 11, 11},
++                {3, 3, 11}, {4, 3, 11},
+                 {5, 3, 3}, {5, 11, 11},
+                 {6, 3, 3}, {6, 11, 11},
+                 {7, 3, 3}, {7, 11, 11},
+                 {8, 3, 3}, {8, 11, 11},
+                 {9, 3, 3}, {9, 11, 11},
+-                {10, 3, 11},
++                {10, 3, 3}, {10, 11, 11},
++                {11, 3, 11},
+             };
+-            // minimize_normal.png: underscore, rows 9-10, cols 4-9
++            // minimize_normal.png: underscore, rows 10-11, cols 4-9
+             static const Run GLYPH_MINIMIZE[] = {
+-                {9, 4, 9},
+                 {10, 4, 9},
++                {11, 4, 9},
+             };
+ 
+             const Run* map  = nullptr;
+@@ -513,8 +517,8 @@
+                 const auto bHeight = (button.height > 0.F ? button.height : button.size) * scale;
+                 const auto bX      = barBox->x + (BUTTONSRIGHT ? barBox->width - offset - scaledButtonSize : offset);
+                 const auto bY      = barBox->y + (barBox->height - bHeight) / 2.0;
+-                const auto SX      = scaledButtonSize / 16.F; // sprite is 16 wide
+-                const auto SY      = bHeight / 14.F;          // sprite is 14 tall
++                const auto SX      = scaledButtonSize / 16.F; // maps are 16 wide
++                const auto SY      = bHeight / 16.F;          // maps are 16 tall
+                 const auto PW      = std::max(1.F, SX);
+                 const auto PH      = std::max(1.F, SY);
+ 
+@@ -593,13 +597,10 @@
+ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, const float& a) {
+     const auto  PWINDOW = m_pWindow.lock();
+ 
+-    static auto PENABLEBLURGLOBAL = CConfigValue<Config::BOOL>("decoration:blur:enabled");
+     const auto  BARCOLOR          = g_pGlobalState->config.barColor->value();
+     const auto  HEIGHT            = g_pGlobalState->config.barHeight->value();
+-    const auto  PRECEDENCE        = g_pGlobalState->config.barPrecedenceOverBorder->value();
+     const auto  ALIGNBUTTONS      = g_pGlobalState->config.barButtonsAlignment->value();
+     const auto  ENABLETITLE       = g_pGlobalState->config.barTitleEnabled->value();
+-    const auto  ENABLEBLUR        = g_pGlobalState->config.barBlur->value();
+ 
+     // Track focus unconditionally: the bar and title colors depend on it
+     // (Win95 inactive windows get a gray title bar).
+@@ -609,6 +610,7 @@
+             m_bWindowHasFocus    = currentWindowFocus;
+             m_bButtonsDirty      = true;
+             m_bTitleColorChanged = true;
++            damageEntire(); // Win95: the caption inset color snaps with focus
+         }
+     }
+ 
+@@ -621,7 +623,6 @@
+ 
+     color.a *= a;
+     const bool BUTTONSRIGHT = ALIGNBUTTONS != "left";
+-    const bool SHOULDBLUR   = ENABLEBLUR && *PENABLEBLURGLOBAL && color.a < 1.F;
+ 
+     if (HEIGHT < 1) {
+         m_iLastHeight = HEIGHT;
+@@ -631,7 +632,11 @@
+     const auto PWORKSPACE      = PWINDOW->m_workspace;
+     const auto WORKSPACEOFFSET = PWORKSPACE && !(PWINDOW->m_state & Desktop::View::WINDOW_STATE_PINNED) ? PWORKSPACE->m_renderOffset->value() : Vector2D();
+ 
+-    const auto ROUNDING = PWINDOW->presentation().rounding() + (PRECEDENCE ? 0 : PWINDOW->presentation().borderSize());
++    // Win95: Chicago95/metacity has square corners, and this pass paints the
++    // frame and caption itself -- no rounding, no stencil masking. (Keeping
++    // the old rounding+borderSize sum here would re-enable the stencil path
++    // and pad the bar box by ROUNDING*3 once border_size is reserved.)
++    const auto ROUNDING = 0;
+ 
+     const auto scaledRounding = ROUNDING > 0 ? ROUNDING * pMonitor->m_scale - 2 /* idk why but otherwise it looks bad due to the gaps */ : 0;
+ 
+@@ -649,7 +654,35 @@
+     if (titleBarBox.w < 1 || titleBarBox.h < 1)
+         return;
+ 
+-    g_pHyprOpenGL->scissor(ctx, titleBarBox);
++    // Win95 (Chicago95 metacity-theme-1.xml): hyprland's flat border cannot
++    // express the 3D window frame, so this pass paints the whole decoration.
++    // The config keeps general:border_size reserved but transparent; that
++    // ring becomes the metacity frame (4px #c0c0c0 with a white line at x=1
++    // and #808080/black right/bottom edges), and the title bar becomes a gray
++    // face with a raised bevel and an inset caption rectangle in bar_color
++    // (navy focused / inactive_bar_color gray). The bar box stops FRAME px
++    // above the client (the border ring strip), so the title structure
++    // continues through that strip: the caption ends metacity's 1px gray
++    // above the client instead of floating above it.
++    const auto FRAME = std::max(0, PWINDOW->presentation().borderSize());
++
++    const auto  FS_MODES  = Fullscreen::controller()->getFullscreenModes(PWINDOW);
++    const bool  MAXIMIZED = FS_MODES.internal == Fullscreen::FSMODE_MAXIMIZED || FS_MODES.client == Fullscreen::FSMODE_MAXIMIZED;
++
++    CBox surfaceBox = {PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x + PWINDOW->presentation().floatingOffset().x + WORKSPACEOFFSET.x - pMonitor->m_position.x,
++                       PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y + PWINDOW->presentation().floatingOffset().y + WORKSPACEOFFSET.y - pMonitor->m_position.y,
++                       PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x, PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y};
++    surfaceBox.scale(pMonitor->m_scale).round();
++
++    CBox outerBox = {surfaceBox.x - FRAME, surfaceBox.y - FRAME, surfaceBox.w + 2 * FRAME, surfaceBox.h + 2 * FRAME};
++    CBox titleBox = {outerBox.x, titleBarBox.y, outerBox.w, titleBarBox.h + FRAME};
++
++    if (m_lastWin95Box.x != outerBox.x || m_lastWin95Box.y != outerBox.y || m_lastWin95Box.w != outerBox.w || m_lastWin95Box.h != outerBox.h) {
++        m_lastWin95Box = outerBox;
++        damageEntire();
++    }
++
++    g_pHyprOpenGL->scissor(ctx, {outerBox.x, titleBox.y, outerBox.w, (outerBox.y + outerBox.h) - titleBox.y});
+ 
+     if (ROUNDING) {
+         // the +1 is a shit garbage temp fix until renderRect supports an alpha matte
+@@ -679,13 +712,50 @@
+         glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+     }
+ 
+-    if (SHOULDBLUR)
+-        g_pHyprOpenGL->renderRect(
+-            ctx, titleBarBox, color,
+-            CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower(), .blur = true, .blurA = a});
+-    else
+-        g_pHyprOpenGL->renderRect(ctx, titleBarBox, color,
+-                                  CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
++    // Win95 palette, verbatim from gtk-3.0/gtk.css @define-color block:
++    // buttonface #c0c0c0, buttonhilight #ffffff, buttonshadow #808080,
++    // buttondkshadow #000000.
++    CHyprColor CFACE (0xFFC0C0C0);
++    CHyprColor CWHITE(0xFFFFFFFF);
++    CHyprColor CSHADE(0xFF808080);
++    CHyprColor CDARK (0xFF000000);
++    CFACE.a *= a;
++    CWHITE.a *= a;
++    CSHADE.a *= a;
++    CDARK.a *= a;
++
++    if (MAXIMIZED) {
++        // metacity borderless_geometry: maximized windows get no frame and a
++        // solid caption (navy focused / #808080 unfocused).
++        g_pHyprOpenGL->renderRect(ctx, titleBox, color, {.round = 0});
++    } else {
++        // Frame (metacity left/right/bottom_edge pieces): gray strips, white
++        // line at x=1, #808080+black right edge, #808080+black bottom edge.
++        // Drawn before the title bar so the caption bevels stay crisp.
++        // Draw order reproduces metacity's corner pixels: the bottom edge
++        // piece is drawn last there and re-strokes the corner lines, so
++        // white beats the bottom shade at (1,h-2), black beats it at
++        // (w-1,h-2), and the black bottom line beats the white left edge
++        // at (1,h-1).
++        g_pHyprOpenGL->renderRect(ctx, {outerBox.x, outerBox.y, FRAME, outerBox.h}, CFACE, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {outerBox.x + outerBox.w - FRAME, outerBox.y, FRAME, outerBox.h}, CFACE, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {outerBox.x, outerBox.y + outerBox.h - FRAME, outerBox.w, FRAME}, CFACE, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {outerBox.x + 1, outerBox.y + outerBox.h - 2, outerBox.w - 1, 1}, CSHADE, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {outerBox.x + 1, outerBox.y, 1, outerBox.h}, CWHITE, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {outerBox.x + outerBox.w - 2, outerBox.y, 1, outerBox.h}, CSHADE, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {outerBox.x + outerBox.w - 1, outerBox.y, 1, outerBox.h}, CDARK, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {outerBox.x, outerBox.y + outerBox.h - 1, outerBox.w, 1}, CDARK, {.round = 0});
++
++        // Title bar (metacity titlebar piece): gray face, white bevel at
++        // (1,1), #808080 inner right, black right edge, and the inset caption
++        // rectangle at (4,4,width-8,height-5) in the animated bar color.
++        g_pHyprOpenGL->renderRect(ctx, titleBox, CFACE, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {titleBox.x + 1, titleBox.y + 1, titleBox.w - 2, 1}, CWHITE, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {titleBox.x + 1, titleBox.y + 1, 1, titleBox.h - 1}, CWHITE, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {titleBox.x + titleBox.w - 2, titleBox.y + 1, 1, titleBox.h - 1}, CSHADE, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {titleBox.x + titleBox.w - 1, titleBox.y, 1, titleBox.h}, CDARK, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {titleBox.x + 4, titleBox.y + 4, titleBox.w - 8, titleBox.h - 5}, color, {.round = 0});
++    }
+ 
+     // render title
+     const int  SCALEDTEXTSIZE = std::round(g_pGlobalState->config.barTextSize->value() * pMonitor->m_scale);
+@@ -722,7 +792,13 @@
+         const auto scaledBarPadding  = BARPADDING * pMonitor->m_scale;
+         const auto xOffset           = ALIGN == "left" ? std::round(scaledBarPadding + (BUTTONSRIGHT ? 0 : scaledButtonsSize)) :
+                                                          std::round(((BARBUF.x - scaledBorderSize) / 2.0 - m_pTextTex->m_size.x / 2.0));
+-        const auto yOffset           = std::round((BARBUF.y - m_pTextTex->m_size.y) / 2.0);
++        // Win95: center the title text in the navy caption inset (metacity
++        // titlebar rectangle at (4,4,width-8,height-5) of the title box);
++        // maximized windows have a solid caption with no inset, so the text
++        // centers in the whole title box there.
++        const auto WIN95CAPTIONH     = titleBarBox.h + FRAME;
++        const auto yOffset           = std::round(MAXIMIZED ? (WIN95CAPTIONH - m_pTextTex->m_size.y) / 2.0
++                                                            : 4.F + (WIN95CAPTIONH - 5.F - m_pTextTex->m_size.y) / 2.F);
+         CBox       titleBox          = {textBox.x + xOffset, textBox.y + yOffset, m_pTextTex->m_size.x, m_pTextTex->m_size.y};
+ 
+         g_pHyprOpenGL->renderTexture(ctx, m_pTextTex, titleBox, {.a = a});
+@@ -764,6 +840,22 @@
+ 
+ void CHyprBar::damageEntire() {
+     g_pHyprRenderer->damageBox(assignedBoxGlobal());
++
++    // Win95: the pass paints the window frame (the transparent border ring)
++    // outside the assigned bar box; damage the full outer window box too.
++    if (validMapped(m_pWindow)) {
++        const auto PWINDOW = m_pWindow.lock();
++        const int  FRAME   = std::max(0, PWINDOW->presentation().borderSize());
++        // same coordinate convention as assignedBoxGlobal(): global position
++        // plus the workspace render offset
++        const auto PWORKSPACE      = PWINDOW->m_workspace;
++        const auto WORKSPACEOFFSET = PWORKSPACE && !(PWINDOW->m_state & Desktop::View::WINDOW_STATE_PINNED) ? PWORKSPACE->m_renderOffset->value() : Vector2D();
++        const auto  POS            = PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + PWINDOW->presentation().floatingOffset() + WORKSPACEOFFSET;
++        const auto  SIZE           = PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
++        const auto  BARH           = g_pGlobalState->config.barHeight->value();
++        CBox        frameBox       = {POS.x - FRAME, POS.y - FRAME - BARH, SIZE.x + 2 * FRAME, SIZE.y + 2 * FRAME + BARH};
++        g_pHyprRenderer->damageBox(frameBox);
++    }
+ }
+ 
+ Vector2D CHyprBar::cursorRelativeToBar() {
+diff -ruN s3/barDeco.hpp s4/barDeco.hpp
+--- s3/barDeco.hpp	2026-12-10 04:26:58.153378777 +0000
++++ s4/barDeco.hpp	2026-12-10 15:51:48.578039948 +0000
+@@ -122,6 +122,10 @@
+     // for dynamic updates
+     int    m_iLastHeight = 0;
+ 
++    // Win95: last painted window-frame box; changes trigger a repaint so
++    // the frame (painted outside the assigned bar box) stays coherent.
++    CBox   m_lastWin95Box = {};
++
+     size_t getVisibleButtonCount(Config::INTEGER barButtonPadding, Config::INTEGER barPadding, const Vector2D& bufferSize, const float scale);
+ 
+     friend class CBarPassElement;

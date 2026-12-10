@@ -71,12 +71,12 @@
   bind' = keys: dsp: {_args = [keys dsp];};
   bindOpts' = keys: dsp: opts: {_args = [keys dsp opts];};
 
-  # Win95-patched hyprbars: square beveled title-bar buttons (exact
-  # Chicago95 window_button_normal.png sprite structure + glyph pixel maps),
-  # drawn maximize glyph, and gray inactive bar/title colors. Source comes
-  # from the pinned hyprland-plugins flake input; the patches live in
-  # ./hyprbars-win95/ and must be re-checked whenever the hyprland input is
-  # updated.
+  # Win95-patched hyprbars: metacity window frame + title-bar structure
+  # (gray face, raised bevel, navy caption inset), square beveled caption
+  # buttons with exact Chicago95 metacity sprite glyph pixel maps, and gray
+  # inactive bar/title colors. Source comes from the pinned hyprland-plugins
+  # flake input; the patches live in ./hyprbars-win95/ and must be re-checked
+  # whenever the hyprland input is updated.
   hyprbarsSrc = pkgs.runCommandLocal "hyprbars-win95-src" {nativeBuildInputs = [pkgs.patch];} ''
     cp -r ${inputs.hyprland-plugins}/hyprbars $out
     chmod -R u+w $out
@@ -84,6 +84,7 @@
     patch -p1 < ${./hyprbars-win95/0001-win95-square-beveled-buttons.patch}
     patch -p1 < ${./hyprbars-win95/0002-win95-inactive-bar-title-colors.patch}
     patch -p1 < ${./hyprbars-win95/0003-win95-exact-sprite-bevel-and-glyphs.patch}
+    patch -p1 < ${./hyprbars-win95/0004-win95-metacity-frame-and-caption.patch}
   '';
 
   hyprbars =
@@ -150,13 +151,16 @@ in {
             gaps_in = 1;
             gaps_out = 2;
 
-            # Win95 window edge: the only edge spec in Chicago95 is the 1px
-            # #a0a0a0 ring around focused captions (cinnamon
-            # background-assets/bg-2.png; cinnamon.css .window-border is
-            # 0px). Copied verbatim, both focus states.
-            border_size = 1;
-            "col.active_border" = "rgb(a0a0a0)";
-            "col.inactive_border" = "rgb(a0a0a0)";
+            # Win95 window frame: reserved but transparent. The metacity
+            # 3D frame (Chicago95 metacity-theme-1.xml: 4px left/right/bottom,
+            # #c0c0c0 face, white line at x=1, #808080/black right+bottom
+            # edges) cannot be expressed with hyprland's flat border colors,
+            # so the patched hyprbars plugin paints it from these reserved 4px
+            # (patch 0004). Both focus states transparent: the plugin draws
+            # the same frame regardless of focus.
+            border_size = 4;
+            "col.active_border" = "rgba(00000000)";
+            "col.inactive_border" = "rgba(00000000)";
 
             resize_on_border = true;
             allow_tearing = true;
@@ -332,12 +336,16 @@ in {
       extraConfig = ''
         -- Add extra config here...
 
-        -- Win95 title bars (patched hyprbars plugin). Navy bar when focused,
-        -- gray when not (gtk.css window_title_bg_color #000080 /
-        -- inactive_title_bg_color #808080); white/silver bold MS Sans Serif
-        -- title, left-aligned (cinnamon.css .window-caption: 9pt bold,
-        -- padding 6px 8px -> 8px horizontal here); square beveled gray
-        -- buttons on the right using the exact Chicago95 sprite structure.
+        -- Win95 title bars (patched hyprbars plugin). Metacity structure
+        -- (Chicago95 metacity-theme-1.xml): gray #c0c0c0 title-bar face with
+        -- a raised bevel and an inset caption rectangle -- navy #000080
+        -- focused / #808080 unfocused (gtk.css window_title_bg_color /
+        -- inactive_title_bg_color) -- over a 4px 3D window frame painted by
+        -- the plugin from the transparent border ring. White/silver MS Sans
+        -- Serif title, left-aligned (cinnamon.css .window-caption padding 8px),
+        -- regular weight (R95 has no bold face; synthetic bold smears the
+        -- bitmap font -- metacity and xfwm4 both use regular). Square beveled
+        -- gray buttons on the right, glyphs from the metacity button sprites.
         hl.config({
           plugin = {
             hyprbars = {
@@ -348,7 +356,7 @@ in {
               inactive_text_color = "rgb(c0c0c0)",
               bar_text_font = "R95 Sans Serif 12pt",
               bar_text_size = 20, -- px; matches the taskbar bitmap font strike
-              bar_text_weight = "bold",
+              bar_text_weight = "normal",
               bar_text_align = "left", -- Win95 titles are left-aligned
               bar_padding = 8, -- cinnamon .window-caption padding-left: 8px
               bar_button_padding = 0, -- Win95 caption buttons form a tight group
@@ -360,16 +368,17 @@ in {
         })
 
         -- Buttons render right-to-left: close, maximize, minimize.
-        -- size/height are the exact Chicago95 sprite content dimensions
-        -- (gtk-3.0/buttons/window_button_normal.png: 16x14 content); at
-        -- scale 1 the plugin draws them 1:1, pixel-perfect. Glyphs are drawn
-        -- by the plugin from the sprites' pixel maps (patch 0003);
-        -- Hyprland has no minimize dispatch, so that button is decorative.
+        -- 16x16: metacity button_width/height are 17/16 (sprite PNGs are
+        -- 17x16 with a transparent top/left column/row, visible 16x14); the
+        -- plugin draws the bevel rows procedurally and maps the sprites'
+        -- visible content 1:1, pixel-perfect at scale 1 (patch 0004). Glyphs
+        -- come from the metacity sprite pixel maps; Hyprland has no minimize
+        -- dispatch, so that button is decorative.
         hl.plugin.hyprbars.add_button({
           bg_color = "rgb(c0c0c0)",
           fg_color = "rgb(000000)",
           size = 16,
-          height = 14,
+          height = 16,
           icon = "X",
           action = [[hyprctl dispatch 'hl.dsp.window.close()']],
         })
@@ -377,7 +386,7 @@ in {
           bg_color = "rgb(c0c0c0)",
           fg_color = "rgb(000000)",
           size = 16,
-          height = 14,
+          height = 16,
           icon = "□",
           action = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']],
         })
@@ -385,7 +394,7 @@ in {
           bg_color = "rgb(c0c0c0)",
           fg_color = "rgb(000000)",
           size = 16,
-          height = 14,
+          height = 16,
           icon = "_",
           action = "true",
         })
