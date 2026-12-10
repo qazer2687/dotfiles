@@ -18,26 +18,14 @@
     hash = "sha256-cBsPzS07S3hKms5jSiJ3Ibk9w5FEwO5kyYXxwRLnvyM=";
   };
 
-  # Byte-exact Chicago95 assets (see assets/chicago95/PROVENANCE.md for the
-  # pinned repo revision and per-file sha256).
   assets = pkgs.runCommandLocal "win95-waybar-assets" {} ''
     mkdir -p $out
-    cp ${./assets/chicago95/start-button.png} $out/start-button.png
-    cp ${./assets/chicago95/dither-2x2.png} $out/dither-2x2.png
+    cp ${./assets/start.png} $out/start.png
+    cp ${./assets/checkerboard.png} $out/checkerboard.png
   '';
 
-  # Win95 system colors not in the base16 palette, copied verbatim from
-  # Chicago95 gtk-3.0/gtk.css (@define-color block, "Windows Theme:" comments):
-  #   border_light  #dfdfdf  (buttonhilight) — inner top/left of raised controls
-  #   border_dark   #000000  (buttondkshadow)
-  #   selected_bg   #000080  (hilight) — menu selection
-  borderLight = "dfdfdf";
+  # Win95 menu selection color (COLOR_HIGHLIGHT), not in the base16 palette.
   highlight = "000080";
-
-  # The 1px #a0a0a0 ring around focused window captions is the only window
-  # edge spec in Chicago95 (cinnamon/background-assets/bg-2.png; cinnamon.css
-  # sets .window-border border: 0px). Used for the Hyprland window border.
-  # (Kept here as a comment so the value's origin travels with the config.)
 
   # Tier C: ~1.5x native taskbar proportions (native bar = 28px, 8pt font).
   barHeight = 42;
@@ -69,9 +57,7 @@ in {
             ++ ["custom/sep-tray" "network" "pulseaudio" "tray" "clock"];
 
           "custom/start" = {
-            # The bitmap carries the flag AND the "Start" label (real
-            # Chicago95 start-button.png), so the module renders no text.
-            format = "";
+            format = "Start";
             tooltip = false;
             on-click = "tofi-run | sh";
           };
@@ -156,9 +142,6 @@ in {
         };
       };
 
-      # Every value below is copied from Chicago95 (rev 5da19b8) — sources
-      # listed inline and in assets/chicago95/PROVENANCE.md. Nothing here is
-      # recreated from memory.
       style = ''
         * {
           border: none;
@@ -169,43 +152,29 @@ in {
           color: #${scheme.base00};
         }
 
-        /* Taskbar face + edges, copied from gtk-2.0/panel/panel-bg.png:
-           face #c0c0c0, top/left edge #ffffff, right/bottom edge #000000,
-           inner right/bottom #808080 (box-shadow inset -1px -1px). */
         window#waybar {
-          background-color: #${scheme.base05};
-          border-top: 1px solid #${scheme.base07};
-          border-left: 1px solid #${scheme.base07};
-          border-right: 1px solid #000000;
-          border-bottom: 1px solid #000000;
-          box-shadow: inset -1px -1px #${scheme.base03};
+          background: #${scheme.base05};
+          border-top: 2px solid #${scheme.base07};
         }
 
-        /* Raised taskbar button — gtk-3.0/gtk-buttons.css `button` rule,
-           verbatim (colors inlined): 1px border (#fff top/left, #000
-           right/bottom) + inset shadows (#dfdfdf top/left, #808080
-           right/bottom) + #c0c0c0 face. Matches panel-button.png. */
+        /* Raised Win95 button: white highlight top/left, gray shadow bottom/right. */
+        #custom-start,
         #workspaces button {
           background-color: #${scheme.base05};
-          border: 1px solid;
-          border-top-color: #${scheme.base07};
-          border-right-color: #000000;
-          border-left-color: #${scheme.base07};
-          border-bottom-color: #000000;
-          box-shadow: inset -1px -1px #${scheme.base03}, inset 1px 1px #${borderLight};
+          border-top: 2px solid #${scheme.base07};
+          border-left: 2px solid #${scheme.base07};
+          border-bottom: 2px solid #${scheme.base03};
+          border-right: 2px solid #${scheme.base03};
           color: #${scheme.base00};
         }
 
-        /* Real Chicago95 Start button bitmap (69x27, flag + label baked in):
-           misc/GTK2_start_buttons/windows_32px.png. Drawn at native size,
-           centered — pixel art is never resampled. */
         #custom-start {
-          min-width: 69px;
-          padding: 0;
-          margin: 0 4px;
-          background-image: url("${assets}/start-button.png");
+          font-weight: bold;
+          padding: 0 12px 0 46px;
+          margin: 2px 4px;
+          background-image: url("${assets}/start.png");
           background-repeat: no-repeat;
-          background-position: center;
+          background-position: 7px center;
         }
 
         #workspaces {
@@ -214,40 +183,35 @@ in {
           background-color: transparent;
         }
 
-        /* Uniform Win95 tab buttons: every button the same width (94px content
-           + 2x1px bevel = 96px) and 36px tall (34px content + 2x1px bevel),
-           vertically centered in the bar. */
+        /* Uniform Win95 tab buttons: every button the same width (92px content
+           + 2x2px bevel = 96px) and the same height as the Start button
+           (36px), vertically centered in the bar. */
         #workspaces button {
-          min-width: 94px;
+          min-width: 92px;
           padding: 0;
           margin: 2px 2px;
-          min-height: 34px;
         }
 
-        /* Active task button — gtk-buttons.css `button:active` rule verbatim
-           (border swapped: #000 top/left, #fff right/bottom; single inset
-           shadow #808080 top/left) + the dithered face from
-           gtk-2.0/panel/panel-button-active.png: 1px #c0c0c0/#ffffff
-           checkerboard (vendored dither-2x2.png, cropped from the sprite). */
+        /* Pressed task button: sunken bevel, dithered face, bold text. */
         #workspaces button.active {
-          border-top-color: #000000;
-          border-right-color: #${scheme.base07};
-          border-left-color: #000000;
-          border-bottom-color: #${scheme.base07};
-          box-shadow: inset 1px 1px #${scheme.base03};
-          background-image: url("${assets}/dither-2x2.png");
+          background-image: url("${assets}/checkerboard.png");
           background-repeat: repeat;
+          background-size: 4px 4px;
+          border-top: 2px solid #${scheme.base03};
+          border-left: 2px solid #${scheme.base03};
+          border-bottom: 2px solid #${scheme.base07};
+          border-right: 2px solid #${scheme.base07};
+          font-weight: bold;
         }
 
-        /* Etched toolbar divider: sunken 1px pair (#808080 + #ffffff),
-           the same edge pair as frame/frame.png outer edges. */
+        /* Sunken vertical divider. */
         #custom-sep-start,
         #custom-sep-tray {
           margin: 6px 6px;
           padding: 0;
           background: transparent;
-          border-left: 1px solid #${scheme.base03};
-          border-right: 1px solid #${scheme.base07};
+          border-left: 2px solid #${scheme.base03};
+          border-right: 2px solid #${scheme.base07};
         }
 
         /* Notification-area contents: flat text on the taskbar face. */
@@ -272,50 +236,40 @@ in {
           }
         ''}
 
-        /* Notification area: one sunken box spanning tray + clock. Waybar
-           cannot group modules, so the tray supplies the left/top/bottom
-           edges and the clock the right/top/bottom; zero margins join them
-           seamlessly. Sunken recipe copied from cinnamon/frame/frame.png:
-           outer #808080 top/left + #ffffff right/bottom, inner #000000
-           top/left (inset 1px 1px) + #dfdfdf right/bottom (inset -1px -1px). */
+        /* Notification area: one sunken box spanning tray + clock. Waybar cannot
+           group modules, so the tray supplies the left/top/bottom edges and the
+           clock the right/top/bottom; zero margins join them seamlessly. */
         #tray {
-          background-color: #${scheme.base05};
+          background: #${scheme.base05};
           margin: 5px 0;
           padding: 0 6px;
-          border-top: 1px solid #${scheme.base03};
-          border-left: 1px solid #${scheme.base03};
-          border-bottom: 1px solid #${scheme.base07};
+          border-top: 2px solid #${scheme.base03};
+          border-left: 2px solid #${scheme.base03};
+          border-bottom: 2px solid #${scheme.base07};
           border-right: none;
-          box-shadow: inset 1px 1px #000000, inset -1px -1px #${borderLight};
         }
 
         #clock {
-          background-color: #${scheme.base05};
+          background: #${scheme.base05};
           margin: 5px 4px 5px 0;
           padding: 0 8px;
           font-weight: bold; /* matches the Start button label */
-          border-top: 1px solid #${scheme.base03};
-          border-bottom: 1px solid #${scheme.base07};
-          border-right: 1px solid #${scheme.base07};
+          border-top: 2px solid #${scheme.base03};
+          border-bottom: 2px solid #${scheme.base07};
+          border-right: 2px solid #${scheme.base03};
           border-left: none;
-          box-shadow: inset 1px 1px #000000, inset -1px -1px #${borderLight};
           color: #${scheme.base00};
         }
 
-        /* Tray right-click menus are GtkMenu toplevels. Waybar loads this
-           sheet at GTK_STYLE_PROVIDER_PRIORITY_USER, so it overrides the
-           GTK theme's rounded menu. Raised 1px bevel = gtk-buttons.css
-           `button` rule; selection = gtk.css selected_bg_color #000080 /
-           selected_fg_color #ffffff. */
+        /* Tray right-click menus are GtkMenu toplevels. Waybar loads this sheet at
+           GTK_STYLE_PROVIDER_PRIORITY_USER, so it overrides the GTK theme's rounded menu. */
         #tray menu, menu {
           padding: 4px 0;
           background-color: #${scheme.base05};
-          border: 1px solid;
-          border-top-color: #${scheme.base07};
-          border-right-color: #000000;
-          border-left-color: #${scheme.base07};
-          border-bottom-color: #000000;
-          box-shadow: inset -1px -1px #${scheme.base03}, inset 1px 1px #${borderLight};
+          border-top: 2px solid #${scheme.base07};
+          border-left: 2px solid #${scheme.base07};
+          border-bottom: 2px solid #${scheme.base03};
+          border-right: 2px solid #${scheme.base03};
           border-radius: 0px;
           color: #${scheme.base00};
         }
