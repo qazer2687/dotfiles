@@ -1,0 +1,135 @@
+diff -ruN s0/barDeco.cpp s1/barDeco.cpp
+--- s0/barDeco.cpp	2026-12-10 03:51:07.259153567 +0000
++++ s1/barDeco.cpp	2026-12-10 03:51:34.069783505 +0000
+@@ -296,9 +296,10 @@
+ 
+     for (auto& b : g_pGlobalState->buttons) {
+         const auto BARBUF     = Vector2D{assignedBoxGlobal().w, sc<double>(barHeight)};
+-        Vector2D   currentPos = Vector2D{(BUTTONSRIGHT ? BARBUF.x - barButtonPadding - b.size - offset : offset), (BARBUF.y - b.size) / 2.0}.floor();
++        const auto BH         = b.height > 0.F ? b.height : b.size;
++        Vector2D   currentPos = Vector2D{(BUTTONSRIGHT ? BARBUF.x - barButtonPadding - b.size - offset : offset), (BARBUF.y - BH) / 2.0}.floor();
+ 
+-        if (VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + b.size + barButtonPadding, currentPos.y + b.size)) {
++        if (VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + b.size + barButtonPadding, currentPos.y + BH)) {
+             // hit on close
+             Config::Supplementary::executor()->spawn(b.cmd);
+             return true;
+@@ -383,11 +384,27 @@
+ 
+         color.a *= a;
+ 
+-        CBox buttonBox = {barBox->x + (BUTTONSRIGHT ? barBox->w - offset - scaledButtonSize : offset), barBox->y + (barBox->h - scaledButtonSize) / 2.0, scaledButtonSize,
+-                          scaledButtonSize};
++        const auto scaledButtonHeight = (button.height > 0.F ? button.height : button.size) * scale;
++
++        CBox buttonBox = {barBox->x + (BUTTONSRIGHT ? barBox->w - offset - scaledButtonSize : offset), barBox->y + (barBox->h - scaledButtonHeight) / 2.0, scaledButtonSize,
++                          scaledButtonHeight};
+         buttonBox.round();
+ 
+-        g_pHyprOpenGL->renderRect(ctx, buttonBox, color, {.round = sc<int>(std::round(scaledButtonSize / 2.0)), .roundingPower = 2.F});
++        // Win95: a flat square button face with a raised 2px bevel
++        // (white top/left, #808080 bottom/right) instead of a rounded pill.
++        g_pHyprOpenGL->renderRect(ctx, buttonBox, color, {.round = 0});
++
++        const int  BEVEL      = std::max(1, sc<int>(std::round(2.F * scale)));
++        auto       BEVELLIGHT = CHyprColor(0xFFFFFFFF);
++        auto       BEVELSHADE = CHyprColor(0xFF808080);
++
++        BEVELLIGHT.a *= a;
++        BEVELSHADE.a *= a;
++
++        g_pHyprOpenGL->renderRect(ctx, {buttonBox.x, buttonBox.y, buttonBox.w, BEVEL}, BEVELLIGHT, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {buttonBox.x, buttonBox.y, BEVEL, buttonBox.h}, BEVELLIGHT, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {buttonBox.x, buttonBox.y + buttonBox.h - BEVEL, buttonBox.w, BEVEL}, BEVELSHADE, {.round = 0});
++        g_pHyprOpenGL->renderRect(ctx, {buttonBox.x + buttonBox.w - BEVEL, buttonBox.y, BEVEL, buttonBox.h}, BEVELSHADE, {.round = 0});
+ 
+         offset += scaledButtonsPad + scaledButtonSize;
+     }
+@@ -417,10 +434,38 @@
+ 
+         // check if hovering here
+         const auto BARBUF     = Vector2D{assignedBoxGlobal().w, sc<double>(HEIGHT)};
+-        Vector2D   currentPos = Vector2D{(BUTTONSRIGHT ? BARBUF.x - BARBUTTONPADDING - button.size - noScaleOffset : noScaleOffset), (BARBUF.y - button.size) / 2.0}.floor();
+-        bool       hovering   = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + button.size + BARBUTTONPADDING, currentPos.y + button.size);
++        const auto BH         = button.height > 0.F ? button.height : button.size;
++        Vector2D   currentPos = Vector2D{(BUTTONSRIGHT ? BARBUF.x - BARBUTTONPADDING - button.size - noScaleOffset : noScaleOffset), (BARBUF.y - BH) / 2.0}.floor();
++        bool       hovering   = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + button.size + BARBUTTONPADDING, currentPos.y + BH);
+         noScaleOffset += BARBUTTONPADDING + button.size;
+ 
++        // Win95: the maximize glyph is drawn as a crisp square outline instead
++        // of relying on the title font, which may lack U+25A1 and fall back.
++        if (button.icon == "\u25A1") {
++            const auto S  = scaledButtonSize * 0.6F;
++            const int  ST = std::max(1, sc<int>(std::round(2.F * scale)));
++
++            const auto cx = barBox->x + (BUTTONSRIGHT ? barBox->width - offset - scaledButtonSize / 2.0 : offset + scaledButtonSize / 2.0);
++            const auto cy = barBox->y + barBox->height / 2.0;
++
++            auto fgcol = button.userfg ? button.fgcol : CHyprColor(0xFF000000);
++            fgcol.a *= a;
++
++            g_pHyprOpenGL->renderRect(ctx, {cx - S / 2.F, cy - S / 2.F, S, ST}, fgcol, {.round = 0});
++            g_pHyprOpenGL->renderRect(ctx, {cx - S / 2.F, cy + S / 2.F - ST, S, ST}, fgcol, {.round = 0});
++            g_pHyprOpenGL->renderRect(ctx, {cx - S / 2.F, cy - S / 2.F, ST, S}, fgcol, {.round = 0});
++            g_pHyprOpenGL->renderRect(ctx, {cx + S / 2.F - ST, cy - S / 2.F, ST, S}, fgcol, {.round = 0});
++
++            offset += scaledButtonsPad + scaledButtonSize;
++
++            bool currentBit = (m_iButtonHoverState & (1 << i)) != 0;
++            if (hovering != currentBit) {
++                m_iButtonHoverState ^= (1 << i);
++                damageEntire();
++            }
++            continue;
++        }
++
+         const bool NEEDICON = !button.icon.empty() &&
+             (!button.iconTex || button.iconTex->m_texID == 0 || !button.m_fIconScale.has_value() || std::abs(button.m_fIconScale.value_or(0.F) - scale) > 1e-6);
+         if (NEEDICON) {
+@@ -715,9 +760,10 @@
+ 
+     for (auto& b : g_pGlobalState->buttons) {
+         const auto BARBUF     = Vector2D{assignedBoxGlobal().w, sc<double>(HEIGHT)};
+-        Vector2D   currentPos = Vector2D{(BUTTONSRIGHT ? BARBUF.x - BARBUTTONPADDING - b.size - offset : offset), (BARBUF.y - b.size) / 2.0}.floor();
++        const auto BH         = b.height > 0.F ? b.height : b.size;
++        Vector2D   currentPos = Vector2D{(BUTTONSRIGHT ? BARBUF.x - BARBUTTONPADDING - b.size - offset : offset), (BARBUF.y - BH) / 2.0}.floor();
+ 
+-        bool       hover = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + b.size + BARBUTTONPADDING, currentPos.y + b.size);
++        bool       hover = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + b.size + BARBUTTONPADDING, currentPos.y + BH);
+ 
+         if (hover != m_bButtonHovered) {
+             m_bButtonHovered = hover;
+diff -ruN s0/globals.hpp s1/globals.hpp
+--- s0/globals.hpp	2026-12-10 03:51:07.260614208 +0000
++++ s1/globals.hpp	2026-12-10 03:51:17.426869321 +0000
+@@ -18,6 +18,7 @@
+     CHyprColor           fgcol   = CHyprColor(0, 0, 0, 0);
+     CHyprColor           bgcol   = CHyprColor(0, 0, 0, 0);
+     float                size    = 10;
++    float                height  = 0; // 0 = square (same as size); Win95 buttons are rectangular
+     std::string          icon    = "";
+     SP<Render::ITexture> iconTex;
+     std::optional<float> m_fIconScale;
+diff -ruN s0/main.cpp s1/main.cpp
+--- s0/main.cpp	2026-12-10 03:51:07.261270689 +0000
++++ s1/main.cpp	2026-12-10 03:51:34.062783529 +0000
+@@ -112,6 +112,19 @@
+     {
+         Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
+ 
++        lua_getfield(L, 1, "height");
++
++        if (!lua_isnil(L, -1) && !lua_isnone(L, -1)) {
++            if (!lua_isnumber(L, -1))
++                return Config::Lua::Bindings::Internal::configError(L, "add_button: height must be an integer");
++
++            button.height = lua_tointeger(L, -1);
++        }
++    }
++
++    {
++        Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
++
+         lua_getfield(L, 1, "icon");
+ 
+         if (!lua_isstring(L, -1))

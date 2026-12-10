@@ -183,11 +183,11 @@ in {
           background-color: transparent;
         }
 
-        /* Uniform Win95 tab buttons: every button the same width (44px content
-           + 2x2px bevel = 48px) and the same height as the Start button
+        /* Uniform Win95 tab buttons: every button the same width (92px content
+           + 2x2px bevel = 96px) and the same height as the Start button
            (36px), vertically centered in the bar. */
         #workspaces button {
-          min-width: 44px;
+          min-width: 92px;
           padding: 0;
           margin: 2px 2px;
         }
