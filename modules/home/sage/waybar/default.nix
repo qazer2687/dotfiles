@@ -66,29 +66,23 @@ in {
           modules-right =
             ["cpu" "memory" "temperature"]
             ++ lib.optionals config.modules.replays.enable ["custom/replays"]
-            ++ ["network" "pulseaudio" "tray" "clock"];
+            ++ ["custom/sep-tray" "network" "pulseaudio" "tray" "clock"];
 
           "custom/start" = {
             # The bitmap carries the flag AND the "Start" label (real
             # Chicago95 start-button.png), so the module renders no text.
-            # format must stay empty-text-safe: waybar 0.16 hides a custom
-            # module whose formatted text is empty UNLESS image-path is set
-            # (Custom::update: event_box_.hide() when str, image_path and
-            # image_name are all empty), so the sprite is loaded natively
-            # via image-path instead of a CSS background-image.
             format = "";
-            image-path = "${assets}/start-button.png";
-            # Native sprite width (69px). The pixbuf is loaded via
-            # create_from_file(path, 69, 69) which fits-within at scale 1.0
-            # (source is exactly 69x27 -> no resampling), and the GtkImage
-            # snapshot aspect-fits it back to 69x27, centered: 1:1 pixels.
-            icon-size = 69;
             tooltip = false;
             on-click = "tofi-run | sh";
           };
 
-          # Sunken toolbar divider, like the one flanking the native Start button.
+          # Sunken toolbar dividers, like the ones flanking the native Start button.
           "custom/sep-start" = {
+            format = "";
+            tooltip = false;
+          };
+
+          "custom/sep-tray" = {
             format = "";
             tooltip = false;
           };
@@ -203,12 +197,15 @@ in {
         }
 
         /* Real Chicago95 Start button bitmap (69x27, flag + label baked in):
-           misc/GTK2_start_buttons/windows_32px.png. Loaded natively by the
-           module (image-path + icon-size 69 in the config), drawn 1:1 and
+           misc/GTK2_start_buttons/windows_32px.png. Drawn at native size,
            centered — pixel art is never resampled. */
         #custom-start {
+          min-width: 69px;
           padding: 0;
           margin: 0 4px;
+          background-image: url("${assets}/start-button.png");
+          background-repeat: no-repeat;
+          background-position: center;
         }
 
         #workspaces {
@@ -244,7 +241,8 @@ in {
 
         /* Etched toolbar divider: sunken 1px pair (#808080 + #ffffff),
            the same edge pair as frame/frame.png outer edges. */
-        #custom-sep-start {
+        #custom-sep-start,
+        #custom-sep-tray {
           margin: 6px 6px;
           padding: 0;
           background: transparent;
