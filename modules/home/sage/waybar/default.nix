@@ -4,7 +4,7 @@
   base16,
   ...
 }: let
-  scheme = base16 "catppuccin-mocha";
+  scheme = base16 "windows-95";
 in {
   options.modules.waybar.enable = lib.mkEnableOption "";
 
@@ -106,15 +106,19 @@ in {
         }
 
         window#waybar {
-          background: #${scheme.base00};
+          background: #${scheme.base01};
         }
 
+        /* Windows 95 raised bevel: light on top/left, dark on bottom/right. */
         #mpris, #clock, #language, #bluetooth, #custom-pingServer, #custom-replays, #tray, #network, #pulseaudio, #cpu, #memory, #temperature {
           padding: 0 16px;
           margin: 4px;
           border-radius: 0px;
-          border: 1px solid #${scheme.base02};
-          background: #${scheme.base01};
+          border-top: 2px solid #${scheme.base04};
+          border-left: 2px solid #${scheme.base04};
+          border-bottom: 2px solid #${scheme.base00};
+          border-right: 2px solid #${scheme.base00};
+          background: #${scheme.base02};
           color: #${scheme.base05};
         }
 
@@ -139,24 +143,33 @@ in {
           padding: 0 16px;
           margin: 4px 2px;
           border-radius: 0px;
-          background-color: #${scheme.base01};
-          border: 1px solid #${scheme.base02};
+          background-color: #${scheme.base02};
+          border-top: 2px solid #${scheme.base04};
+          border-left: 2px solid #${scheme.base04};
+          border-bottom: 2px solid #${scheme.base00};
+          border-right: 2px solid #${scheme.base00};
+          color: #${scheme.base05};
         }
 
+        /* Pressed-in Win95 button: bevel inverted. */
         #workspaces button.active {
           padding: 0 16px;
           margin: 4px 2px;
           border-radius: 0px;
-          border: 1px solid #${scheme.base0E};
-          background-color: #${scheme.base01};
+          border-top: 2px solid #${scheme.base00};
+          border-left: 2px solid #${scheme.base00};
+          border-bottom: 2px solid #${scheme.base04};
+          border-right: 2px solid #${scheme.base04};
+          background-color: #${scheme.base02};
+          color: #${scheme.base06};
         }
 
         /* Tray right-click menus are GtkMenu toplevels. Waybar loads this sheet at
            GTK_STYLE_PROVIDER_PRIORITY_USER, so it overrides the GTK theme's rounded menu. */
         #tray menu, menu {
           padding: 4px 0;
-          background-color: #${scheme.base00};
-          border: 1px solid #${scheme.base0E};
+          background-color: #${scheme.base02};
+          border: 1px solid #${scheme.base03};
           border-radius: 0px;
           color: #${scheme.base05};
         }
@@ -169,12 +182,12 @@ in {
         }
 
         #tray menu menuitem:hover, menu menuitem:hover {
-          background-color: #${scheme.base01};
+          background-color: #${scheme.base03};
           color: #${scheme.base05};
         }
 
         #tray menu separator, menu separator {
-          background-color: #${scheme.base02};
+          background-color: #${scheme.base03};
           min-height: 1px;
           margin: 2px 8px;
         }
