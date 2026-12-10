@@ -102,6 +102,10 @@ in {
       package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
       portalPackage = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
       configType = "lua";
+      # Win95-style title bars on every window (the HM module emits the
+      # hl.plugin.load() call; the bars themselves are configured in
+      # extraConfig below).
+      plugins = [inputs.hyprland-plugins.packages.${pkgs.stdenv.hostPlatform.system}.hyprbars];
 
       settings = {
         monitor = [
@@ -124,11 +128,12 @@ in {
 
             gaps_in = 1;
             gaps_out = 2;
-            border_size = 0;
 
-            # base05 = text, base0E = mauve
-            "col.active_border" = "rgba(${scheme.base00}ff)";
-            "col.inactive_border" = "rgba(${scheme.base00}ff)";
+            # Win95 frame: navy when active, gray when inactive
+            # (COLOR_ACTIVEBORDER / COLOR_INACTIVEBORDER).
+            border_size = 2;
+            "col.active_border" = "rgb(000080)";
+            "col.inactive_border" = "rgb(808080)";
 
             resize_on_border = true;
             allow_tearing = true;
@@ -303,6 +308,48 @@ in {
 
       extraConfig = ''
         -- Add extra config here...
+
+        -- Win95 title bars (hyprbars plugin). Navy bar, white bold MS Sans
+        -- Serif title, flat gray Win95 buttons on the right.
+        hl.config({
+          plugin = {
+            hyprbars = {
+              bar_height = 28,
+              bar_color = "rgb(000080)",
+              ["col.text"] = "rgb(ffffff)",
+              bar_text_font = "R95 Sans Serif 12pt",
+              bar_text_size = 20, -- px; matches the taskbar bitmap font strike
+              bar_text_weight = "bold",
+              bar_padding = 4,
+              bar_button_padding = 3,
+              inactive_button_color = "rgb(808080)",
+            },
+          },
+        })
+
+        -- Buttons render right-to-left: close, maximize, minimize.
+        -- Hyprland has no minimize dispatch, so that button is decorative.
+        hl.plugin.hyprbars.add_button({
+          bg_color = "rgb(c0c0c0)",
+          fg_color = "rgb(000000)",
+          size = 18,
+          icon = "X",
+          action = [[hyprctl dispatch 'hl.dsp.window.close()']],
+        })
+        hl.plugin.hyprbars.add_button({
+          bg_color = "rgb(c0c0c0)",
+          fg_color = "rgb(000000)",
+          size = 18,
+          icon = "□",
+          action = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']],
+        })
+        hl.plugin.hyprbars.add_button({
+          bg_color = "rgb(c0c0c0)",
+          fg_color = "rgb(000000)",
+          size = 18,
+          icon = "_",
+          action = "true",
+        })
 
         hl.on("hyprland.start", function()
           hl.exec_cmd("hyprlock -q || loginctl terminate-session $XDG_SESSION_ID")
