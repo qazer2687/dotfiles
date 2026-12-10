@@ -20,8 +20,14 @@
     asahi = {
       enable = true;
       setupAsahiSound = true;
-      peripheralFirmwareDirectory = ../../hardware/jet/firmware;
-      extractPeripheralFirmware = true;
+      # Firmware is read from the ESP at boot (vendorfw/firmware.cpio,
+      # regenerated with the Asahi installer after each macOS update).
+
+      avd = {
+        vaapi-support = true;
+        # M2 has no AV1 decoder; listing it is inert.
+        codecs = ["vp9" "av1" "h264"];
+      };
     };
   };
 
@@ -47,12 +53,6 @@
       # Note that apple_dcp has been renamed to appledrm.
       "appledrm.show_notch=1"
 
-      # zswap
-      "zswap.enabled=1"
-      "zswap.compressor=zstd"
-      "zswap.zpool=zsmalloc"
-      "zswap.max_pool_percent=50"
-
       # Quiet boot.
       #"quiet"
       #"splash"
@@ -61,9 +61,9 @@
       #"udev.log_level=3"
     ];
     kernel.sysctl = {
-      # Lower to stop thrashing.
-      #"vm.swappiness" = 15;
-      #"vm.vfs_cache_pressure" = 50;
+      # Swap aggressively into zram (cheap, in-RAM); no swap readahead.
+      "vm.swappiness" = 180;
+      "vm.page-cluster" = 0;
 
       "vm.mmap_rnd_bits" = 24;
     };
@@ -71,13 +71,6 @@
 
   # Nautilus trash support.
   services.gvfs.enable = true;
-
-  swapDevices = [
-    {
-      device = "/swapfile";
-      size = 8 * 1024;
-    }
-  ];
 
   # Autologin and hide getty messages.
   services.getty = {
@@ -169,6 +162,7 @@
     xdg.enable = true;
     networkmanager.enable = true;
     tailscale.enable = true;
+    zram.enable = true;
     platformio.enable = true;
     easyeffects.enable = true;
     #flatpak.enable = true;
