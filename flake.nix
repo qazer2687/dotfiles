@@ -20,15 +20,6 @@
     flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     #hyprland.url = "github:hyprwm/Hyprland/c8b5023bb0610be4d1d2987ef05168834b2661ba";
     hyprland.url = "github:hyprwm/Hyprland";
-    # Official Hyprland plugins (hyprbars = Win95-style title bars on sage).
-    # follows guarantees the plugin builds against the locked Hyprland.
-    # Pinned: hyprland-plugins main has since moved to a newer Hyprland API
-    # (2-arg registerEffect) that the locked Hyprland 0.57.2 doesn't have.
-    # Bump together with the hyprland input on the next flake update.
-    hyprland-plugins = {
-      url = "github:hyprwm/hyprland-plugins/d2427d4d15b36df40468f5a58bbd67cdba19835d";
-      inputs.hyprland.follows = "hyprland";
-    };
 
     nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel/release";
 

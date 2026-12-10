@@ -183,13 +183,10 @@ in {
           background-color: transparent;
         }
 
-        /* Uniform Win95 tab buttons: every button the same width (44px content
-           + 2x2px bevel = 48px) and the same height as the Start button
-           (36px), vertically centered in the bar. */
+        /* Tab-sized task buttons, centered in the bar rather than stretched. */
         #workspaces button {
-          min-width: 44px;
-          padding: 0;
-          margin: 2px 2px;
+          padding: 0 12px;
+          margin: 7px 2px;
         }
 
         /* Pressed task button: sunken bevel, dithered face, bold text. */
@@ -253,7 +250,6 @@ in {
           background: #${scheme.base05};
           margin: 5px 4px 5px 0;
           padding: 0 8px;
-          font-weight: bold; /* matches the Start button label */
           border-top: 2px solid #${scheme.base03};
           border-bottom: 2px solid #${scheme.base07};
           border-right: 2px solid #${scheme.base03};
