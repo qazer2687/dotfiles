@@ -70,24 +70,6 @@
 
   bind' = keys: dsp: {_args = [keys dsp];};
   bindOpts' = keys: dsp: opts: {_args = [keys dsp opts];};
-
-  # Win95-patched hyprbars: square beveled title-bar buttons, drawn maximize
-  # glyph, and gray inactive bar/title colors. Source comes from the pinned
-  # hyprland-plugins flake input; the patches live in ./hyprbars-win95/ and
-  # must be re-checked whenever the hyprland input is updated.
-  hyprbarsSrc = pkgs.runCommandLocal "hyprbars-win95-src" {nativeBuildInputs = [pkgs.patch];} ''
-    cp -r ${inputs.hyprland-plugins}/hyprbars $out
-    chmod -R u+w $out
-    cd $out
-    patch -p1 < ${./hyprbars-win95/0001-win95-square-beveled-buttons.patch}
-    patch -p1 < ${./hyprbars-win95/0002-win95-inactive-bar-title-colors.patch}
-  '';
-
-  hyprbars =
-    (inputs.hyprland-plugins.packages.${pkgs.stdenv.hostPlatform.system}.hyprbars).overrideAttrs
-    {
-      src = hyprbarsSrc;
-    };
 in {
   options.modules.hyprland.enable = lib.mkEnableOption "";
 
@@ -123,7 +105,7 @@ in {
       # Win95-style title bars on every window (the HM module emits the
       # hl.plugin.load() call; the bars themselves are configured in
       # extraConfig below).
-      plugins = [hyprbars];
+      plugins = [inputs.hyprland-plugins.packages.${pkgs.stdenv.hostPlatform.system}.hyprbars];
 
       settings = {
         monitor = [
@@ -327,52 +309,44 @@ in {
       extraConfig = ''
         -- Add extra config here...
 
-        -- Win95 title bars (patched hyprbars plugin). Navy bar when focused,
-        -- gray when not; white/silver bold MS Sans Serif title, left-aligned;
-        -- square beveled gray buttons on the right.
+        -- Win95 title bars (hyprbars plugin). Navy bar, white bold MS Sans
+        -- Serif title, flat gray Win95 buttons on the right.
         hl.config({
           plugin = {
             hyprbars = {
               bar_height = 28,
               bar_color = "rgb(000080)",
-              inactive_bar_color = "rgb(808080)",
               ["col.text"] = "rgb(ffffff)",
-              inactive_text_color = "rgb(c0c0c0)",
               bar_text_font = "R95 Sans Serif 12pt",
               bar_text_size = 20, -- px; matches the taskbar bitmap font strike
               bar_text_weight = "bold",
-              bar_text_align = "left", -- Win95 titles are left-aligned
               bar_padding = 4,
-              bar_button_padding = 2,
+              bar_button_padding = 3,
               inactive_button_color = "rgb(808080)",
             },
           },
         })
 
         -- Buttons render right-to-left: close, maximize, minimize.
-        -- The maximize glyph is drawn by the plugin (not a font glyph);
         -- Hyprland has no minimize dispatch, so that button is decorative.
         hl.plugin.hyprbars.add_button({
           bg_color = "rgb(c0c0c0)",
           fg_color = "rgb(000000)",
-          size = 26,
-          height = 20,
+          size = 18,
           icon = "X",
           action = [[hyprctl dispatch 'hl.dsp.window.close()']],
         })
         hl.plugin.hyprbars.add_button({
           bg_color = "rgb(c0c0c0)",
           fg_color = "rgb(000000)",
-          size = 26,
-          height = 20,
+          size = 18,
           icon = "□",
           action = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']],
         })
         hl.plugin.hyprbars.add_button({
           bg_color = "rgb(c0c0c0)",
           fg_color = "rgb(000000)",
-          size = 26,
-          height = 20,
+          size = 18,
           icon = "_",
           action = "true",
         })
