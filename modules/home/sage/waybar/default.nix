@@ -10,10 +10,12 @@
   # base07 #ffffff (Highlight), base00 #000000 (text/dark).
   scheme = base16 "windows-nt";
 
-  # W95FA: OFL-licensed scalable recreation of MS Sans Serif, the Win95 UI font.
-  w95fa = pkgs.fetchurl {
-    url = "https://raw.githubusercontent.com/fontsource/font-files/634de953dba143728c21f51b99255c1ff2753b84/sources/win95fa/files/W95FA.otf";
-    hash = "sha256-nhrVNwgweyto4G1DeZsiZ/auxiDdqXK8YnU60WulDys=";
+  # MS Sans Serif 12pt (96 dpi / VGA) from the original Windows 95 SSERIFE.FON,
+  # converted by React95/R95-fonts. unitsPerEm=20, so at font-size 20px the
+  # glyphs render 1:1 — pixel-perfect, no smoothing.
+  r95-sans-serif-12pt = pkgs.fetchurl {
+    url = "https://raw.githubusercontent.com/React95/R95-fonts/6a08e4367d092e8f910d6d588b0fe340c367187c/sources/sans-serif/96dpi/12pt/R95-sans-serif-vga-12pt.ttf";
+    hash = "sha256-cBsPzS07S3hKms5jSiJ3Ibk9w5FEwO5kyYXxwRLnvyM=";
   };
 
   assets = pkgs.runCommandLocal "win95-waybar-assets" {} ''
@@ -24,11 +26,14 @@
 
   # Win95 menu selection color (COLOR_HIGHLIGHT), not in the base16 palette.
   highlight = "000080";
+
+  # Tier C: ~1.5x native taskbar proportions (native bar = 28px, 8pt font).
+  barHeight = 42;
 in {
   options.modules.waybar.enable = lib.mkEnableOption "";
 
   config = lib.mkIf config.modules.waybar.enable {
-    home.file.".local/share/fonts/W95FA.otf".source = w95fa;
+    home.file.".local/share/fonts/R95-sans-serif-vga-12pt.ttf".source = r95-sans-serif-12pt;
 
     # Ensure the asset store paths referenced by the CSS exist at runtime.
     home.file.".local/share/win95-waybar-assets".source = assets;
@@ -42,7 +47,7 @@ in {
           on-sigusr2 = "hide";
           layer = "top";
           position = "bottom";
-          height = 60; # 2x the native ~30px taskbar
+          height = barHeight;
           margin = "0 0 0 0";
           modules-left = ["custom/start" "custom/sep-start" "hyprland/workspaces"];
           modules-center = [];
@@ -141,8 +146,8 @@ in {
         * {
           border: none;
           border-radius: 0;
-          font-family: "W95FA";
-          font-size: 22px; /* 2x native 8pt MS Sans Serif */
+          font-family: "R95 Sans Serif 12pt";
+          font-size: 20px; /* native strike height: 1:1 pixel rendering */
           min-height: 0;
           color: #${scheme.base00};
         }
@@ -165,11 +170,11 @@ in {
 
         #custom-start {
           font-weight: bold;
-          padding: 0 16px 0 46px;
-          margin: 6px 4px 6px 6px;
+          padding: 0 12px 0 46px;
+          margin: 2px 4px;
           background-image: url("${assets}/start.png");
           background-repeat: no-repeat;
-          background-position: 10px center;
+          background-position: 7px center;
         }
 
         #workspaces {
@@ -178,9 +183,10 @@ in {
           background-color: transparent;
         }
 
+        /* Tab-sized task buttons, centered in the bar rather than stretched. */
         #workspaces button {
-          padding: 0 16px;
-          margin: 6px 2px;
+          padding: 0 12px;
+          margin: 7px 2px;
         }
 
         /* Pressed task button: sunken bevel, dithered face, bold text. */
@@ -198,7 +204,7 @@ in {
         /* Sunken vertical divider. */
         #custom-sep-start,
         #custom-sep-tray {
-          margin: 10px 6px;
+          margin: 6px 6px;
           padding: 0;
           background: transparent;
           border-left: 2px solid #${scheme.base03};
@@ -211,8 +217,7 @@ in {
         #temperature,
         #custom-replays,
         #network,
-        #pulseaudio,
-        #clock {
+        #pulseaudio {
           padding: 0 8px;
           background: transparent;
           color: #${scheme.base00};
@@ -228,15 +233,28 @@ in {
           }
         ''}
 
-        /* Notification area itself: sunken toolbar well. */
+        /* Notification area: one sunken box spanning tray + clock. Waybar cannot
+           group modules, so the tray supplies the left/top/bottom edges and the
+           clock the right/top/bottom; zero margins join them seamlessly. */
         #tray {
           background: #${scheme.base05};
-          margin: 6px 4px;
+          margin: 5px 0;
           padding: 0 6px;
           border-top: 2px solid #${scheme.base03};
           border-left: 2px solid #${scheme.base03};
           border-bottom: 2px solid #${scheme.base07};
-          border-right: 2px solid #${scheme.base07};
+          border-right: none;
+        }
+
+        #clock {
+          background: #${scheme.base05};
+          margin: 5px 4px 5px 0;
+          padding: 0 8px;
+          border-top: 2px solid #${scheme.base03};
+          border-bottom: 2px solid #${scheme.base07};
+          border-right: 2px solid #${scheme.base03};
+          border-left: none;
+          color: #${scheme.base00};
         }
 
         /* Tray right-click menus are GtkMenu toplevels. Waybar loads this sheet at
