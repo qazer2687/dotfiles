@@ -32,6 +32,7 @@
     zoxide.enable = true;
     utilities.enable = true;
     fish.enable = true;
+    opencode.enable = true;
     #foot.enable = true;
     kitty.enable = true;
     fastfetch.enable = true;
