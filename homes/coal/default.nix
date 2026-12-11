@@ -3,7 +3,8 @@
   pkgs,
   inputs,
   ...
-}: {
+}:
+{
   imports = [
     ../../modules/home
   ];
@@ -47,7 +48,7 @@
     foot.enable = true;
 
     # Applications
-    gram.enable = true;
+    zed.enable = true;
     vesktop.enable = true;
     firefox.enable = true;
   };

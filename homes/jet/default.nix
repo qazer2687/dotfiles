@@ -2,7 +2,8 @@
   lib,
   pkgs,
   ...
-}: {
+}:
+{
   imports = [
     ../../modules/home
   ];
@@ -55,7 +56,7 @@
     # Applications
     firefox.enable = true;
     #vscode.enable = true;
-    gram.enable = true;
+    zed.enable = true;
     vesktop.enable = true;
 
     # Games
