@@ -202,5 +202,27 @@ in {
         return $code
       '';
     };
+
+    # Keep the background service running from boot (greetd auto-logs-in
+    # into the graphical session) so remote clients like jet can always
+    # connect over Tailscale.
+    systemd.user.services.opencode = {
+      Unit.Description = "OpenCode background service";
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        # The service binds to sage's Tailscale address; wait for the
+        # interface to come up before starting. Fail the unit if Tailscale
+        # never does.
+        TimeoutStartSec = "3min";
+        ExecStartPre = pkgs.writeShellScript "opencode-wait-tailscale" ''
+          until [ -n "$(${pkgs.iproute2}/bin/ip -4 -o addr show dev tailscale0 2>/dev/null)" ]; do
+            sleep 1
+          done
+        '';
+        ExecStart = "${lib.getExe pkgs.opencode} service start";
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
   };
 }
