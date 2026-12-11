@@ -118,6 +118,14 @@ in {
             direct_scanout = 1;
           };
 
+          debug = {
+            # TEMPORARY (debugging jet's Hyprland crash-loop): post-config logs
+            # only reach the log file for aquamarine, and stdout is disabled, so
+            # Hyprland's own messages (signals, session state) are invisible.
+            # This keeps them on stdout -> journal. Remove once diagnosed.
+            enable_stdout_logs = true;
+          };
+
           misc = {
             disable_splash_rendering = true;
             disable_hyprland_logo = true;
