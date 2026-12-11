@@ -83,11 +83,16 @@
       "--nohostname"
     ];
   };
+  # Launch Hyprland directly, like sage does (greetd -> start-hyprland).
+  # The uwsm stack (uwsm start default + wayland-wm@ unit) tore the session
+  # down right after Hyprland reached the event loop (session-target BindsTo
+  # teardown -> SIGTERM -> clean exit 0), crash-looping greetd until
+  # start-limit-hit.
   services.greetd = {
     enable = true;
     settings = {
       default_session = {
-        command = "uwsm start default";
+        command = "start-hyprland";
         user = "alex";
       };
     };
@@ -95,7 +100,7 @@
 
   programs.hyprland = {
     enable = true;
-    withUWSM = true;
+    withUWSM = false;
     # Keep the session compositor in sync with the Hyprland build used by
     # home-manager (and any native plugins).
     package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
