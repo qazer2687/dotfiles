@@ -261,7 +261,10 @@ in {
 
         hl.on("hyprland.start", function()
           hl.exec_cmd("pamixer --set-volume 0 --mute")
-          hl.exec_cmd("hyprlock -q || loginctl terminate-session $XDG_SESSION_ID")
+          -- Dropped the old "hyprlock -q || loginctl terminate-session" startup guard:
+          -- under greetd+uwsm hyprlock fails at startup and the terminate fallback
+          -- killed the greeter session every boot (Hyprland runs as a uwsm unit bound
+          -- to the session, so greetd crash-looped until start-limit-hit).
           hl.exec_cmd("waybar")
           hl.exec_cmd("${pkgs.wbg}/bin/wbg -s /home/alex/.config/wallpaper/wallpaper.png")
           hl.exec_cmd("hyprctl hyprsunset temperature 3000")
