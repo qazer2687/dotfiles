@@ -12,6 +12,11 @@ in {
       enable = true;
 
       settings = {
+        # Hyprland 0.56+ reports tiled windows as "maximized" to clients; kitty
+        # caches that and restores it on the next launch, opening maximized
+        # instead of tiled. Don't remember window state (see kitty#10442).
+        remember_window_size = false;
+
         # Font
         font_family = "PragmataPro";
         font_size = 11;
