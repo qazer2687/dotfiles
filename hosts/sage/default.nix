@@ -10,10 +10,6 @@
 
   networking.hostName = "sage";
 
-  # Apps like Vesktop sometimes replace a managed config file with their own; move the
-  # stray file aside and relink instead of failing home-manager activation.
-  home-manager.backupFileExtension = "bak";
-
   users.users = {
     alex = {
       isNormalUser = true;
@@ -100,11 +96,6 @@
     options = ["defaults" "noatime"];
   };
 
-  # Overflow tier for zram: when the zram pool fills, pages go to NVMe instead
-  # of failing. Zram write errors under exhaustion turned memory pressure into
-  # a reclaim livelock (kswapd0 allocation failures, hard-lockup panics).
-  # Priority stays below zramSwap.priority (5) so zram fills first; size is
-  # MiB and NixOS creates + mkswaps the file automatically on first activation.
   swapDevices = [
     {
       device = "/swapfile";
@@ -224,9 +215,6 @@
       XDG_SESSION_TYPE = "wayland";
       QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
       AMD_VULKAN_ICD = "RADV";
-      # OPENCODE_ENABLE_EXA was a V1 flag. V2 reads websearch.provider from
-      # opencode.json and the key from EXA_API_KEY (home-manager + sops).
-      # Opt out of CLI telemetry, including the skills/caveman CLIs.
       DO_NOT_TRACK = "1";
 
       # Use qwerty inside of gamescope sessions. Set via lutris environment variables to enable per-game colemak.
@@ -278,7 +266,6 @@
   systemd.services.tailscale.restartIfChanged = false;
   systemd.services.tailscaled.restartIfChanged = false;
 
-  # The 5% ext4 root reserve wastes ~93G on a single-user desktop; drop it to 1%.
   systemd.services.lower-root-reserve = {
     description = "Ensure / has a 1% ext4 root reserve";
     wantedBy = [ "multi-user.target" ];
