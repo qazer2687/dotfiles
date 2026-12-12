@@ -96,7 +96,7 @@ export default Plugin.define({
       return (
         <Show when={props.sessionID && stats().total !== undefined}>
           <box flexDirection="column">
-            <text fg={context.theme.text.base}>Sessions</text>
+            <text fg={context.theme.text.base}>Session</text>
             <text fg={muted()}>{fmtNumber(stats().total!)} tokens</text>
             <text> </text>
             <text fg={context.theme.text.base}>Messages</text>
