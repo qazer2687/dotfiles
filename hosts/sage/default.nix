@@ -62,8 +62,14 @@
 
       "vm.max_map_count" = 2147483642;
 
-      # Low swappiness as I have enough ram to prioritise it aggressively.
-      "vm.swappiness" = "1";
+      # Swap proactively into zram (fast, in-RAM) with the /swapfile NVMe tier
+      # as overflow. swappiness=1 deferred swapping until reclaim was already
+      # failing, which produced the zram write-error death spiral.
+      "vm.swappiness" = "100";
+
+      # No swap readahead: zram refaults are random-access, and the default
+      # cluster size decompresses 8 pages per single-page fault. Same as jet.
+      "vm.page-cluster" = "0";
 
       # Queue discipline algorithm for traffic control (CAKE reduces bufferbloat and latency).
       "net.core.default_qdisc" = "cake";
@@ -93,6 +99,19 @@
     fsType = "ext4";
     options = ["defaults" "noatime"];
   };
+
+  # Overflow tier for zram: when the zram pool fills, pages go to NVMe instead
+  # of failing. Zram write errors under exhaustion turned memory pressure into
+  # a reclaim livelock (kswapd0 allocation failures, hard-lockup panics).
+  # Priority stays below zramSwap.priority (5) so zram fills first; size is
+  # MiB and NixOS creates + mkswaps the file automatically on first activation.
+  swapDevices = [
+    {
+      device = "/swapfile";
+      size = 16384;
+      priority = 1;
+    }
+  ];
 
   /*
   fileSystems."/mnt/storage" = {
