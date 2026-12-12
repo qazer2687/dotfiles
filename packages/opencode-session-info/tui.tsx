@@ -31,16 +31,8 @@ const REFRESH_EVENTS = [
 export default Plugin.define({
   id: "session-info",
   setup(context) {
-    const scale = (value: number, div: number, suffix: string): string => {
-      const x = value / div
-      const digits = x >= 100 ? String(Math.round(x)) : x.toFixed(1).replace(/\.0$/, "")
-      return digits + suffix
-    }
-    const fmtTokens = (n: number): string => {
-      if (n >= 1_000_000) return scale(n, 1_000_000, "M")
-      if (n >= 1_000) return scale(n, 1_000, "k")
-      return String(n)
-    }
+    // Full number with comma grouping: 1923741 -> "1,923,741"
+    const fmtNumber = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
 
     function SessionSection(props: { sessionID: string }) {
       const [tick, setTick] = createSignal(0)
@@ -104,11 +96,12 @@ export default Plugin.define({
       return (
         <Show when={props.sessionID && stats().total !== undefined}>
           <box flexDirection="column">
-            <text fg={muted()}>Session</text>
-            <text fg={context.theme.text.base}>{fmtTokens(stats().total!)} tokens</text>
-            <text fg={muted()}>
-              {stats().sent} sent · {stats().replies} replies
-            </text>
+            <text fg={context.theme.text.base}>Sessions</text>
+            <text fg={muted()}>{fmtNumber(stats().total!)} tokens</text>
+            <text> </text>
+            <text fg={context.theme.text.base}>Messages</text>
+            <text fg={muted()}>{fmtNumber(stats().sent)} sent</text>
+            <text fg={muted()}>{fmtNumber(stats().replies)} replies</text>
           </box>
         </Show>
       )
