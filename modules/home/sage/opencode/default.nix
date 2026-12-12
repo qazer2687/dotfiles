@@ -195,6 +195,8 @@ in {
         When a requirement is ambiguous or there are several reasonable options, use the question tool with options instead of guessing. When presenting questions that have not been discussed before, explain them before asking.
 
         Use context7 for understanding APIs and documentation.
+
+        All my machines are NixOS configured via flakes with sops-nix secrets, on Tailscale, reachable with passwordless `ssh <hostname>`: sage (desktop, this machine), jet (M2 MacBook Air), coal (ThinkPad T480), and homelab hosts fern (k3s node) and reed (Proxmox node). Personal machines are in ~/Projects/dotfiles, homelab system configs in ~/Projects/infra (same hosts/modules/homes layout in both); k3s manifests live in ~/Projects/manifests with plaintext secrets, deployed to the cluster via Flux from the manifests repo's main branch — commit and push to deploy, never kubectl apply directly. Read NETWORKING.md, BACKUPS.MD, and per-app READMEs in ~/Projects/manifests before changing cluster config. In ~/Projects/dotfiles and ~/Projects/infra, secrets must go through sops, never plaintext.
       '';
     };
 
