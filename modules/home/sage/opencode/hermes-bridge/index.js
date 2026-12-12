@@ -49,6 +49,28 @@ export default {
       return res.json()
     }
 
+    // Hermes requires globally unique session titles. Create with a title,
+    // and on collision retry with a random suffix.
+    const createHermesSession = async (title) => {
+      const attempt = async (t) => {
+        const res = await fetch(baseUrl + "/api/sessions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${await readKey()}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ title: t }),
+        })
+        return { res, body: await res.text() }
+      }
+      let { res, body } = await attempt(title)
+      if (!res.ok && body.includes("invalid_title")) {
+        const suffixed = `${title} (${Date.now().toString(36)})`
+        ;({ res, body } = await attempt(suffixed))
+      }
+      if (!res.ok) {
+        throw new Error(`hermes-bridge: POST /api/sessions failed: ${res.status} ${body.slice(0, 300)}`)
+      }
+      return JSON.parse(body)
+    }
+
     const storageKey = (sessionID) => `hermes-map/${sessionID}`
 
     // Dedupe concurrent ensureSession calls (plugin registrations can run
@@ -67,10 +89,7 @@ export default {
 
             const session = await ctx.session.get({ sessionID })
             const title = session?.title || "OpenCode chat"
-            const created = await hermesFetch("/api/sessions", {
-              method: "POST",
-              body: JSON.stringify({ title }),
-            })
+            const created = await createHermesSession(title)
             // Response shape: { object: "hermes.session", session: { id, ... } }
             const hermesSessionID =
               created?.session?.id ?? created?.id ?? created?.session_id ?? created?.sessionID
