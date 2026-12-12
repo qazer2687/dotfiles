@@ -1,18 +1,24 @@
-// hermes-bridge — OpenCode <-> Hermes session binding.
+// hermes-bridge — OpenCode <-> Hermes session binding + symmetric session wall.
 //
-// Scoped to the "hermes" provider:
-//   * Only sessions running the "chat" agent may reach Hermes. Any request
-//     from another agent (build/plan/...) is refused — the isolation wall.
-//   * Auxiliary requests (title/compaction/generate) are refused for now so
+// Session isolation (both directions, refused at the transport layer):
+//   * FORWARD: a session with prior build/plan history may not chat with
+//     Hermes — the code context would be dumped into the Hermes transcript
+//     and indexed into OpenViking memory. Detected via a "touched" flag set
+//     on the first non-chat primary request, plus a prior-message count as a
+//     safety net for sessions predating the flag.
+//   * REVERSE: a session with a Hermes binding may not run build/plan — the
+//     chat transcript would leak into coding context.
+//   * Within the chat agent: only primary chat turns may reach the hermes
+//     provider; auxiliary requests (title/compaction/generate) are refused so
 //     they cannot create or pollute Hermes sessions. Revisit after testing:
 //     if chat sessions need compaction through Hermes, allow kind
 //     "compaction" with the session binding attached.
-//   * For primary chat turns: ensure a Hermes session exists (created via
-//     POST /api/sessions with the OpenCode session title), attach
-//     X-Hermes-Session-Id so every turn accumulates in that one Hermes
-//     session — it then shows up in the Hermes webui and feeds OpenViking
-//     memory through Hermes's normal pipeline.
-//   * Keep the Hermes-side title in sync with the OpenCode title.
+//
+// Binding: for primary chat turns, ensure a Hermes session exists (created
+// via POST /api/sessions with the OpenCode session title), attach
+// X-Hermes-Session-Id so every turn accumulates in that one Hermes session —
+// it then shows up in the Hermes webui and feeds OpenViking memory through
+// Hermes's normal pipeline. Keep the Hermes-side title in sync.
 //
 // No dependencies: plain ESM, runs inside the OpenCode server (bun/node).
 
@@ -72,6 +78,7 @@ export default {
     }
 
     const storageKey = (sessionID) => `hermes-map/${sessionID}`
+    const touchedKey = (sessionID) => `touched/${sessionID}`
 
     // Dedupe concurrent ensureSession calls (plugin registrations can run
     // more than once per request; we must never create two Hermes sessions
@@ -122,6 +129,7 @@ export default {
       }
     }
 
+    // Wall 1 (hermes provider): chat agent only, clean session only, then bind.
     await ctx.session.hook(
       "http.request",
       async (event) => {
@@ -138,6 +146,24 @@ export default {
           )
         }
 
+        // Forward wall: sessions with prior build/plan history must not chat —
+        // their context would land in the Hermes transcript and OpenViking
+        // memory. Refuse before any Hermes session is created.
+        const touched = await ctx.storage.get(touchedKey(event.sessionID))
+        if (touched) {
+          throw new Error(
+            `hermes-bridge: session has prior ${touched.agent} history — start a new session for chat`,
+          )
+        }
+        // Safety net for sessions predating the touched flag: a pristine
+        // session has at most the in-flight user message in context.
+        const prior = await ctx.session.context({ sessionID: event.sessionID })
+        if (prior.length > 1) {
+          throw new Error(
+            `hermes-bridge: session has prior history (${prior.length} messages) — start a new session for chat`,
+          )
+        }
+
         const rec = await ensureSession(event.sessionID)
         event.request.headers.set("X-Hermes-Session-Id", rec.hermesSessionID)
 
@@ -147,6 +173,33 @@ export default {
       },
       { providerID: "hermes" },
     )
+
+    // Wall 2 (all providers): reverse wall + touched-flag marking.
+    await ctx.session.hook("http.request", async (event) => {
+      if (event.kind !== "primary") return
+
+      const session = await ctx.session.get({ sessionID: event.sessionID })
+      const rec = await ctx.storage.get(storageKey(event.sessionID))
+
+      if (rec?.hermesSessionID) {
+        // Reverse wall: a session that has chatted with Hermes may not run
+        // another agent — the chat transcript would leak into coding context.
+        if (session?.agent !== "chat") {
+          throw new Error(
+            `hermes-bridge: session has chat history — start a new session for ${session?.agent ?? "non-chat"} use`,
+          )
+        }
+        return
+      }
+
+      // Mark non-chat primary turns so the forward wall can refuse them later.
+      if (session?.agent && session.agent !== "chat") {
+        await ctx.storage.set(touchedKey(event.sessionID), {
+          agent: session.agent,
+          at: Date.now(),
+        })
+      }
+    })
 
     console.log(`[hermes-bridge] loaded (baseUrl=${baseUrl})`)
   },
