@@ -177,6 +177,129 @@
     bluetooth.enable = true;
   };
 
+  # The BCM4387 Wi-Fi firmware wedges across every s2idle resume: the chip
+  # comes back with corrupt state, scans return garbage (the kernel logs
+  # "brcmf_cfg80211_escan_handler: invalid event data length") and every
+  # association attempt is then rejected by the AP with status_code=16,
+  # which NetworkManager surfaces as a wrong password. Only reloading the
+  # driver clears it (a reboot of course does too). Open upstream firmware
+  # bug with no fix yet: https://github.com/AsahiLinux/linux/issues/439
+  #
+  # Workaround, same shape as omacom/omarchy-mac#255: a oneshot service
+  # ordered after suspend.target, which is only reached once the machine is
+  # back up, so it runs after resume without blocking the resume itself. It
+  # waits to see whether Wi-Fi comes back on its own and only reloads
+  # brcmfmac when the wedge signature shows up, so it is a no-op when the
+  # bug doesn't bite and stops acting by itself if the firmware bug is ever
+  # fixed.
+  systemd.services.brcmfmac-resume-fix = {
+    description = "Reload brcmfmac if Wi-Fi wedged after resume (AsahiLinux/linux#439)";
+    after = [
+      "suspend.target"
+      "hibernate.target"
+      "NetworkManager.service"
+    ];
+    wantedBy = [
+      "suspend.target"
+      "hibernate.target"
+    ];
+    path = with pkgs; [
+      kmod
+      networkmanager
+      systemd
+      gnugrep
+      gawk
+      coreutils
+    ];
+    serviceConfig = {
+      Type = "oneshot";
+      TimeoutStartSec = 120;
+      ExecStart = pkgs.writeShellScript "brcmfmac-resume-fix" ''
+        WAIT_BEFORE=12 # backstop: reload anyway if Wi-Fi is still not up after this
+        WAIT_AFTER=30 # seconds to wait for a reconnect after a reload
+        REJECTS=2 # ASSOC-REJECT status_code=16 events that confirm a wedge
+
+        START=$(date '+%Y-%m-%d %H:%M:%S')
+
+        wedged() {
+          n=$(journalctl --since "$START" -t wpa_supplicant --no-pager 2>/dev/null |
+            grep -c 'CTRL-EVENT-ASSOC-REJECT.*status_code=16')
+          [ "$n" -ge "$REJECTS" ]
+        }
+
+        wifi_iface() {
+          nmcli -t -f DEVICE,TYPE device status 2>/dev/null |
+            awk -F: '$2 == "wifi" { print $1; exit }'
+        }
+
+        wifi_state() {
+          nmcli -t -f DEVICE,STATE device status 2>/dev/null |
+            awk -F: -v d="$1" '$1 == d { print $2; exit }'
+        }
+
+        if [ "$(nmcli radio wifi 2>/dev/null)" = "disabled" ]; then
+          echo "Wi-Fi radio is disabled, nothing to do"
+          exit 0
+        fi
+
+        IFACE=$(wifi_iface)
+        if [ -z "$IFACE" ]; then
+          IFACE=wlan0
+        fi
+
+        state=none
+        i=0
+        while [ "$i" -lt "$WAIT_BEFORE" ]; do
+          state=$(wifi_state "$IFACE")
+          if [ "$state" = "connected" ]; then
+            echo "Wi-Fi back after $i s on $IFACE; no reload needed"
+            exit 0
+          fi
+          if wedged; then
+            echo "Wedged firmware confirmed after $i s (iface=$IFACE state=$state); reloading brcmfmac"
+            break
+          fi
+          i=$((i + 1))
+          sleep 1
+        done
+
+        if [ "$i" -ge "$WAIT_BEFORE" ]; then
+          echo "Wi-Fi not back after $WAIT_BEFORE s (iface=$IFACE state=$state); reloading brcmfmac"
+        fi
+
+        # brcmfmac_wcc depends on brcmfmac, so it has to go first.
+        if ! modprobe -r brcmfmac_wcc brcmfmac; then
+          echo "failed to unload brcmfmac"
+          exit 1
+        fi
+        sleep 1
+        if ! modprobe brcmfmac; then
+          echo "failed to reload brcmfmac"
+          exit 1
+        fi
+        echo "brcmfmac reloaded; waiting for NetworkManager to reconnect"
+
+        i=0
+        while [ "$i" -lt "$WAIT_AFTER" ]; do
+          IFACE=$(wifi_iface)
+          if [ -z "$IFACE" ]; then
+            IFACE=wlan0
+          fi
+          state=$(wifi_state "$IFACE")
+          if [ "$state" = "connected" ]; then
+            echo "reconnected $i s after reload on $IFACE"
+            exit 0
+          fi
+          i=$((i + 1))
+          sleep 1
+        done
+
+        echo "still not connected $WAIT_AFTER s after reload (iface=$IFACE state=$state)"
+        exit 1
+      '';
+    };
+  };
+
   # Did you read the comment?
   system.stateVersion = "24.11";
 }
