@@ -32,6 +32,12 @@ in {
   config = lib.mkIf config.modules.opencode.enable {
     # home.packages = [pkgs.google-chrome];
 
+    # Hermes bridge plugin: binds OpenCode chat-agent sessions to Hermes
+    # sessions (X-Hermes-Session-Id) so they show up in the Hermes webui, and
+    # refuses any hermes-provider request from a non-chat agent. Source lives
+    # in the dotfiles; linked into the config dir declaratively.
+    xdg.configFile."opencode/plugins/hermes-bridge".source = ./hermes-bridge;
+
     programs.opencode = {
       enable = true;
 
@@ -57,7 +63,15 @@ in {
 
       settings = {
         model = "strata/qwen4-35b-a3b-ud-q4_k_xl";
-        #plugins = [];
+        plugins = [
+          {
+            package = "${config.xdg.configHome}/opencode/plugins/hermes-bridge";
+            options = {
+              baseUrl = "https://hermes-api.qazer.org";
+              apiKeyFile = config.sops.secrets."opencode/hermes-api-key".path;
+            };
+          }
+        ];
         experimental.todo = true;
 
         # Default reasoning variants per primary agent: plan thinks harder,
@@ -67,6 +81,29 @@ in {
         agents = {
           plan.model = "strata/qwen4-35b-a3b-ud-q4_k_xl#high";
           build.model = "strata/qwen4-35b-a3b-ud-q4_k_xl#low";
+
+          # Chat mode: a thin OpenCode UI in front of the Hermes agent on the
+          # homelab (hermes-api.qazer.org, tailnet-only). Hermes runs its full
+          # agent loop server-side — SOUL.md, skills, OpenViking memory — so
+          # the OpenCode-side system prompt stays empty: anything set here is
+          # LAYERED ON TOP of Hermes's core prompt, and blank keeps Hermes's
+          # voice authoritative. Tools are off on the OpenCode side because
+          # Hermes executes its own toolset during the turn.
+          chat = {
+            mode = "primary";
+            model = "hermes/hermes-agent";
+            description = "Personal chat with Hermes (homelab agent, OpenViking memory)";
+            system = "";
+            # Ask for everything rather than deny: if a tool check ever fires
+            # in a chat session, prompt instead of hard-blocking.
+            permissions = [
+              {
+                action = "*";
+                resource = "*";
+                effect = "ask";
+              }
+            ];
+          };
         };
 
         websearch = {provider = "random";};
@@ -160,6 +197,36 @@ in {
           };
         };
 
+        # Hermes agent on the homelab (k3s on fern), tailnet-only via
+        # hermes-api.qazer.org (private traefik). The API server is
+        # OpenAI-compatible; the model name is the Hermes agent name. Key is
+        # sops-substituted at config load so the systemd service sees it too
+        # (shell env vars don't reach it).
+        providers.hermes = {
+          name = "Hermes";
+          package = "@opencode/ai/providers/openai-compatible";
+          settings = {
+            baseURL = "https://hermes-api.qazer.org/v1";
+            apiKey = "{file:${config.sops.secrets."opencode/hermes-api-key".path}}";
+          };
+          models."hermes-agent" = {
+            modelID = "hermes-agent";
+            name = "Hermes Agent";
+            limit = {
+              context = 131072;
+              output = 32768;
+            };
+            capabilities = {
+              # Hermes executes its own toolset server-side during the turn
+              # and returns the final answer; OpenCode must not advertise
+              # tools it would then be expected to run.
+              tools = false;
+              input = ["text"];
+              output = ["text"];
+            };
+          };
+        };
+
         permissions = [
           {
             action = "shell";
@@ -223,6 +290,7 @@ in {
       "opencode/parallel-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
       "opencode/context7-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
       "opencode/playwright-extension-token" = {sopsFile = ../../../../secrets/opencode.yaml;};
+      "opencode/hermes-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
     };
 
     programs.fish.shellInit = lib.concatStringsSep "\n" (map (p: ''
