@@ -18,7 +18,9 @@
 // via POST /api/sessions with the OpenCode session title), attach
 // X-Hermes-Session-Id so every turn accumulates in that one Hermes session —
 // it then shows up in the Hermes webui and feeds OpenViking memory through
-// Hermes's normal pipeline. Keep the Hermes-side title in sync.
+// Hermes's normal pipeline. Keep the Hermes-side title in sync: on each
+// Hermes request, and immediately on OpenCode's session.renamed event (so
+// single-turn sessions get their real title too).
 //
 // No dependencies: plain ESM, runs inside the OpenCode server (bun/node).
 
@@ -201,6 +203,30 @@ export default {
       }
     })
 
+    // Event-driven title sync: OpenCode finalizes the session title after the
+    // first turn, which is often after the last Hermes request of a
+    // single-turn session. Listen for renames and push them to the bound
+    // Hermes session immediately.
+    const eventController = new AbortController()
+    void (async () => {
+      try {
+        for await (const event of ctx.event.subscribe({
+          types: ["session.renamed"],
+          signal: eventController.signal,
+        })) {
+          const sessionID = event?.data?.sessionID
+          const title = event?.data?.title
+          if (!sessionID || !title) continue
+          const rec = await ctx.storage.get(storageKey(sessionID))
+          if (!rec?.hermesSessionID || rec.title === title) continue
+          void syncTitle(sessionID, rec, title)
+        }
+      } catch (err) {
+        console.warn(`[hermes-bridge] event stream ended: ${err?.message ?? err}`)
+      }
+    })()
+
     console.log(`[hermes-bridge] loaded (baseUrl=${baseUrl})`)
+    return () => eventController.abort()
   },
 }
