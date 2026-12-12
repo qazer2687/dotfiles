@@ -51,25 +51,42 @@ export default {
 
     const storageKey = (sessionID) => `hermes-map/${sessionID}`
 
-    // Create (once) the Hermes session bound to this OpenCode session.
-    const ensureSession = async (sessionID) => {
-      const stored = await ctx.storage.get(storageKey(sessionID))
-      if (stored?.hermesSessionID) return stored
+    // Dedupe concurrent ensureSession calls (plugin registrations can run
+    // more than once per request; we must never create two Hermes sessions
+    // for one OpenCode session).
+    const inFlight = new Map()
 
-      const session = await ctx.session.get({ sessionID })
-      const title = session?.title || "OpenCode chat"
-      const created = await hermesFetch("/api/sessions", {
-        method: "POST",
-        body: JSON.stringify({ title }),
-      })
-      const hermesSessionID = created?.id ?? created?.session_id ?? created?.sessionID
-      if (!hermesSessionID) {
-        throw new Error(`hermes-bridge: POST /api/sessions returned no id: ${JSON.stringify(created).slice(0, 200)}`)
+    // Create (once) the Hermes session bound to this OpenCode session.
+    const ensureSession = (sessionID) => {
+      if (!inFlight.has(sessionID)) {
+        inFlight.set(
+          sessionID,
+          (async () => {
+            const stored = await ctx.storage.get(storageKey(sessionID))
+            if (stored?.hermesSessionID) return stored
+
+            const session = await ctx.session.get({ sessionID })
+            const title = session?.title || "OpenCode chat"
+            const created = await hermesFetch("/api/sessions", {
+              method: "POST",
+              body: JSON.stringify({ title }),
+            })
+            // Response shape: { object: "hermes.session", session: { id, ... } }
+            const hermesSessionID =
+              created?.session?.id ?? created?.id ?? created?.session_id ?? created?.sessionID
+            if (!hermesSessionID) {
+              throw new Error(
+                `hermes-bridge: POST /api/sessions returned no id: ${JSON.stringify(created).slice(0, 200)}`,
+              )
+            }
+            const rec = { hermesSessionID, title }
+            await ctx.storage.set(storageKey(sessionID), rec)
+            console.log(`[hermes-bridge] session ${sessionID} -> hermes ${hermesSessionID} ("${title}")`)
+            return rec
+          })().finally(() => inFlight.delete(sessionID)),
+        )
       }
-      const rec = { hermesSessionID, title }
-      await ctx.storage.set(storageKey(sessionID), rec)
-      console.log(`[hermes-bridge] session ${sessionID} -> hermes ${hermesSessionID} ("${title}")`)
-      return rec
+      return inFlight.get(sessionID)
     }
 
     // Fire-and-forget title sync; failures must never break a chat turn.
