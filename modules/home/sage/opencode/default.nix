@@ -35,6 +35,24 @@ in {
     programs.opencode = {
       enable = true;
 
+      # Keep the app-owned cli.json writable by the TUI: declarative CLI
+      # settings are written to home-manager-cli.json and layered in via
+      # OPENCODE_CLI_CONFIG_CONTENT, and declarative opencode settings move
+      # to home-manager.json loaded through OPENCODE_CONFIG.
+      mutableSettings = true;
+
+      # Attention sounds: ring when a session completes, fails, or opencode
+      # needs a question/permission answered. Sound only, no desktop
+      # notifications; sounds play through PipeWire even when kitty is
+      # focused.
+      cli = {
+        attention = {
+          sound = true;
+          notifications = false;
+          volume = 0.4;
+        };
+      };
+
       validateFiles.config = true;
 
       settings = {
@@ -211,6 +229,11 @@ in {
       Service = {
         Type = "oneshot";
         RemainAfterExit = true;
+        # mutableSettings moves the declarative opencode.json to
+        # home-manager.json, loaded via OPENCODE_CONFIG — which systemd user
+        # services don't inherit from home.sessionVariables. Without this the
+        # background server loses model/permissions/MCP config.
+        Environment = "OPENCODE_CONFIG=${config.xdg.configHome}/opencode/home-manager.json";
         # The service binds to sage's Tailscale address; wait for the
         # interface to come up before starting. Fail the unit if Tailscale
         # never does.
