@@ -16,6 +16,23 @@
   config = lib.mkIf config.modules.opencode.enable {
     programs.opencode = {
       enable = true;
+
+      # Keep the app-owned cli.json writable by the TUI: declarative CLI
+      # settings are written to home-manager-cli.json and layered in via
+      # OPENCODE_CLI_CONFIG_CONTENT.
+      mutableSettings = true;
+
+      # Attention sounds: ring when a session completes, fails, or opencode
+      # needs a question/permission answered. Sound only, no desktop
+      # notifications; sounds play through PipeWire even when the terminal
+      # is focused.
+      cli = {
+        attention = {
+          sound = true;
+          notifications = false;
+          volume = 0.4;
+        };
+      };
     };
 
     sops.secrets."opencode/server-password" = {
