@@ -196,7 +196,22 @@ in {
 
         Use context7 for understanding APIs and documentation.
 
-        All my machines are NixOS configured via flakes with sops-nix secrets, on Tailscale, reachable with passwordless `ssh <hostname>`: sage (desktop, this machine), jet (M2 MacBook Air), coal (ThinkPad T480), and homelab hosts fern (k3s node) and reed (Proxmox node). Personal machines are in ~/Projects/dotfiles, homelab system configs in ~/Projects/infra (same hosts/modules/homes layout in both); k3s manifests live in ~/Projects/manifests with plaintext secrets, deployed to the cluster via Flux from the manifests repo's main branch — commit and push to deploy, never kubectl apply directly. Read NETWORKING.md, BACKUPS.MD, and per-app READMEs in ~/Projects/manifests before changing cluster config. In ~/Projects/dotfiles and ~/Projects/infra, secrets must go through sops, never plaintext.
+        All my machines are NixOS configured via flakes with sops-nix secrets, on Tailscale, reachable with passwordless `ssh <hostname>`.
+
+        sage is the desktop, this machine.
+        jet is the M2 MacBook Air laptop.
+        coal is the ThinkPad T480 laptop.
+        sage, jet, and coal are configured in ~/Projects/dotfiles.
+
+        fern is the k3s node, and is what I'm referring to when I say my homelab or server.
+        reed is the Proxmox node.
+        fern and reed are configured in ~/Projects/infra, which has the same hosts/modules/homes layout as dotfiles.
+
+        K3s manifests live in ~/Projects/manifests with plaintext secrets, which is allowed.
+        The cluster deploys via Flux from the manifests repo's main branch: commit and push to deploy, never kubectl apply directly.
+        Read NETWORKING.md, BACKUPS.MD, and per-app READMEs in ~/Projects/manifests before changing cluster config.
+
+        In ~/Projects/dotfiles and ~/Projects/infra, secrets must go through sops, never plaintext.
       '';
     };
 
