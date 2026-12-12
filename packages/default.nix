@@ -14,4 +14,6 @@ pkgs: {
 
   immich-cli = pkgs.callPackage ./immich-cli {};
   strata-tray = pkgs.callPackage ./strata-tray {};
+
+  opencode-session-info = pkgs.callPackage ./opencode-session-info {};
 }

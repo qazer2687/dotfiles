@@ -40,6 +40,7 @@
     direnv.enable = true;
     git.enable = true;
     opencode.enable = true;
+    opencode-session-info.enable = true;
 
     # CLI
     eza.enable = true;
