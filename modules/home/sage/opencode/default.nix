@@ -30,7 +30,7 @@ in {
   options.modules.opencode.enable = lib.mkEnableOption "";
 
   config = lib.mkIf config.modules.opencode.enable {
-    home.packages = [pkgs.google-chrome];
+    # home.packages = [pkgs.google-chrome];
 
     programs.opencode = {
       enable = true;
@@ -50,25 +50,25 @@ in {
           headers.Authorization = "Bearer {file:${config.sops.secrets."opencode/context7-api-key".path}}";
         };
 
-        mcp.servers.playwright = {
-          type = "local";
-          command = [
-            "${pkgs.playwright-mcp}/bin/playwright-mcp"
-            "--extension"
-          ];
-          environment = {
-            PLAYWRIGHT_MCP_BROWSER = "chrome";
-            # NixOS: Chrome lives in /nix/store rather than a standard
-            # location, so playwright-mcp cannot find it on its own to open
-            # the extension's connect page.
-            PLAYWRIGHT_MCP_EXECUTABLE_PATH = "${pkgs.google-chrome}/bin/google-chrome";
-            # Must be set: prevents the nixpkgs wrapper from forcing isolated
-            # mode (which overrides --extension) and points at the real Chrome
-            # profile where the Playwright Extension is installed.
-            PLAYWRIGHT_MCP_USER_DATA_DIR = "${config.home.homeDirectory}/.config/google-chrome";
-            PLAYWRIGHT_MCP_EXTENSION_TOKEN = "{file:${config.sops.secrets."opencode/playwright-extension-token".path}}";
-          };
-        };
+        # mcp.servers.playwright = {
+        #   type = "local";
+        #   command = [
+        #     "${pkgs.playwright-mcp}/bin/playwright-mcp"
+        #     "--extension"
+        #   ];
+        #   environment = {
+        #     PLAYWRIGHT_MCP_BROWSER = "chrome";
+        #     # NixOS: Chrome lives in /nix/store rather than a standard
+        #     # location, so playwright-mcp cannot find it on its own to open
+        #     # the extension's connect page.
+        #     PLAYWRIGHT_MCP_EXECUTABLE_PATH = "${pkgs.google-chrome}/bin/google-chrome";
+        #     # Must be set: prevents the nixpkgs wrapper from forcing isolated
+        #     # mode (which overrides --extension) and points at the real Chrome
+        #     # profile where the Playwright Extension is installed.
+        #     PLAYWRIGHT_MCP_USER_DATA_DIR = "${config.home.homeDirectory}/.config/google-chrome";
+        #     PLAYWRIGHT_MCP_EXTENSION_TOKEN = "{file:${config.sops.secrets."opencode/playwright-extension-token".path}}";
+        #   };
+        # };
 
         providers.strata = {
           name = "Strata";
