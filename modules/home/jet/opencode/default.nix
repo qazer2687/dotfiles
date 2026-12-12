@@ -32,6 +32,9 @@
           notifications = false;
           volume = 0.4;
         };
+        tabs = {
+          layout = "vertical";
+        };
       };
     };
 
