@@ -60,6 +60,15 @@ in {
         #plugins = [];
         experimental.todo = true;
 
+        # Default reasoning variants per primary agent: plan thinks harder,
+        # build stays fast. These are defaults only — an explicit /models
+        # pick in a session still wins, and the root model field cannot
+        # carry a #variant.
+        agents = {
+          plan.model = "strata/qwen4-35b-a3b-ud-q4_k_xl#high";
+          build.model = "strata/qwen4-35b-a3b-ud-q4_k_xl#low";
+        };
+
         websearch = {provider = "random";};
 
         mcp.servers.context7 = {
