@@ -6,7 +6,7 @@
   base16,
   ...
 }: let
-  scheme = base16 "catppuccin-mocha";
+  scheme = base16 "saga";
 
   obsSink = "alsa_output.usb-3142_fifine_Microphone-00.analog-stereo";
   obsSource = "alsa_input.usb-3142_fifine_Microphone-00.iec958-stereo";
