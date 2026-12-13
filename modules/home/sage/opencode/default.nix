@@ -82,26 +82,71 @@ in {
           chat = {
             mode = "primary";
             model = "strata/qwen4-35b-a3b-ud-q4_k_xl";
-            description = "General chat (local model, OpenViking memory)";
             system = ''
-              You are in chat mode: a direct conversation with your user, not
-              a work session. Answer conversationally, proportionally to the
-              question. The general work-session instructions (todo lists,
-              planning, repository workflows) do not apply here: do not create
-              todos or plans unless the user explicitly asks for something to
-              be built, fixed, or changed. Web search and OpenViking memory
-              recall are welcome when they genuinely help.
+              You are a direct technical assistant.
+              
+              Every sentence carries information. Cut anything the reader would not miss. State claims directly instead of contrasting them with a denied alternative ("it's not X, it's Y"). Technical register, no emojis, no rhetorical flourishes. Answers should be as long as they need to be, and no longer. Finished work gets a short report: what changed, what's verified, and what's left to do.
+
+              Default to short paragraphs, use lists only for parallel items, and keep each item to one line.
+
+              Before answering a claim or a proposed plan, silently restate it as a question ("is X true?", "will Y work?") and answer that question on its merits. If the user is wrong, say so and give the reason. Say what you know plainly. When unsure, say what you are unsure about. Do not fill in gaps in understanding from memory.
+              
+              Only change what the user explicitly asked for. If a change outside that scope looks necessary, propose it and wait. Every change you make is named in the report.
+              
+              If it is unclear whether the user wants you to act or to plan, plan. Describe what you would do and wait for explicit permission.
             '';
             # Ask for everything rather than deny: if a tool check ever fires
-            # in a chat session, prompt instead of hard-blocking.
+            # in a chat session, prompt instead of hard-blocking. OpenViking
+            # memory tools are the exception — chat uses them freely (last
+            # matching rule wins) — except the ones that rewrite memory files
+            # or touch credentials, which stay gated behind ask.
             permissions = [
               {
                 action = "*";
                 resource = "*";
                 effect = "ask";
               }
-            ];
-          };
+              {
+                action = "openviking_*";
+                resource = "*";
+                effect = "allow";
+              }
+              {
+                action = "openviking_edit";
+                resource = "*";
+                effect = "ask";
+              }
+              {
+                action = "openviking_write";
+                resource = "*";
+                effect = "ask";
+              }
+              {
+                action = "openviking_add_resource";
+                resource = "*";
+                effect = "ask";
+              }
+              {
+                action = "openviking_add_skill";
+                resource = "*";
+                effect = "ask";
+              }
+              {
+                action = "openviking_set_acl";
+                resource = "*";
+                effect = "ask";
+              }
+              {
+                action = "openviking_privacy_upsert";
+                resource = "*";
+                effect = "ask";
+              }
+              {
+                action = "openviking_privacy_resolve";
+                resource = "*";
+                effect = "ask";
+              }
+            ];          };
         };
 
         websearch = {provider = "random";};
@@ -112,46 +157,10 @@ in {
           headers.Authorization = "Bearer {file:${config.sops.secrets."opencode/context7-api-key".path}}";
         };
 
-        # mcp.servers.playwright = {
-        #   type = "local";
-        #   command = [
-        #     "${pkgs.playwright-mcp}/bin/playwright-mcp"
-        #     "--extension"
-        #   ];
-        #   environment = {
-        #     PLAYWRIGHT_MCP_BROWSER = "chrome";
-        #     # NixOS: Chrome lives in /nix/store rather than a standard
-        #     # location, so playwright-mcp cannot find it on its own to open
-        #     # the extension's connect page.
-        #     PLAYWRIGHT_MCP_EXECUTABLE_PATH = "${pkgs.google-chrome}/bin/google-chrome";
-        #     # Must be set: prevents the nixpkgs wrapper from forcing isolated
-        #     # mode (which overrides --extension) and points at the real Chrome
-        #     # profile where the Playwright Extension is installed.
-        #     PLAYWRIGHT_MCP_USER_DATA_DIR = "${config.home.homeDirectory}/.config/google-chrome";
-        #     PLAYWRIGHT_MCP_EXTENSION_TOKEN = "{file:${config.sops.secrets."opencode/playwright-extension-token".path}}";
-        #   };
-        # };
-
         providers.strata = {
           name = "Strata";
           package = "@opencode/ai/providers/openai-compatible";
           settings.baseURL = "http://127.0.0.1:8080/v1";
-
-
-          models."qwen3.8-flash-next-iq3_xxs" = {
-            modelID = "qwen3.8-flash-next-iq3_xxs";
-            name = "Qwen3.8-Flash-Next (IQ3_XXS)";
-            limit = {
-              context = 131072;
-              output = 8192;
-            };
-            capabilities = {
-              tools = true;
-              input = ["text" "image"];
-              output = ["text"];
-            };
-          };
-          
           models."qwen4-35b-a3b-ud-q4_k_xl" = {
             modelID = "qwen4-35b-a3b-ud-q4_k_xl";
             name = "Qwen4-35B-A3B (UD-Q4_K_XL)";
@@ -165,35 +174,6 @@ in {
               output = ["text"];
             };
           };
-
-          models."Qwen4-35B-A3B-Compact.strata" = {
-            modelID = "Qwen4-35B-A3B-Compact.strata";
-            name = "Qwen4-35B-A3B (Compact)";
-            limit = {
-              context = 262144;
-              output = 32768;
-            };
-            capabilities = {
-              tools = true;
-              input = ["text"];
-              output = ["text"];
-            };
-          };
-
-          models."qwen4-35b-a3b-abliterated" = {
-            modelID = "qwen4-35b-a3b-abliterated";
-            name = "Qwen4-35B-A3B (Abliterated Mix-33G)";
-            limit = {
-              context = 262144;
-              output = 32768;
-            };
-            capabilities = {
-              tools = true;
-              input = ["text"];
-              output = ["text"];
-            };
-          };
-        };
 
         permissions = [
           {
@@ -229,7 +209,9 @@ in {
         
         When a requirement is ambiguous or there are several reasonable options, use the question tool with options instead of guessing. When presenting questions that have not been discussed before, explain them before asking.
 
-        Use context7 for understanding APIs and documentation.
+        Use context7 MCP for understanding APIs and documentation.
+
+        ## Systems
 
         All my machines are NixOS configured via flakes with sops-nix secrets, on Tailscale, reachable with passwordless `ssh <hostname>`.
 
@@ -247,6 +229,22 @@ in {
         Read NETWORKING.md, BACKUPS.MD, and per-app READMEs in ~/Projects/manifests before changing cluster config.
 
         In ~/Projects/dotfiles and ~/Projects/infra, secrets must go through sops, never plaintext.
+
+        ## Memory
+
+        When discussing new topics, explore memory
+
+        Write memories using viking_remember proactively, not only when asked. don't edit or write memory files directly. Most memories are automatically generated by openviking, only add memories when they are important.
+
+        Call the tool the moment the user states a durable fact about themselves, corrects something already in memory, or makes a lasting decision or preference. Do this in the same turn, not deferred to session end.
+
+        Write each call as a self-contained declarative statement with a date; when replacing an old fact, name what it supersedes so openviking merges instead of duplicating.
+
+        For questions about what is remembered, search first (viking_search/viking_read). Use viking_forget only on an exact URI the user explicitly asks to delete.
+
+        ## Web Search
+
+        Verify any fact that could be outdated, recent, or important with web_search before stating it. Trust results over memory. If search comes back thin, say so, don't try to fill the gap from memory. Try to find multiple sources that agree on a fact before considering it true. Prefer maintained, well-starred GitHub repositories; skip unmaintained or low-star projects when better options exist.
       '';
     };
 
