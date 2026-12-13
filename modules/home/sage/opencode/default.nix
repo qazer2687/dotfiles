@@ -30,7 +30,9 @@ in {
   options.modules.opencode.enable = lib.mkEnableOption "";
 
   config = lib.mkIf config.modules.opencode.enable {
-    # home.packages = [pkgs.google-chrome];
+    # The OpenViking plugin's MCP proxy spawns bare `node` for its tool
+    # server; the opencode service's PATH includes ~/.nix-profile/bin.
+    home.packages = [pkgs.nodejs];
 
     programs.opencode = {
       enable = true;
