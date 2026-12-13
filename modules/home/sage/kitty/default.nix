@@ -41,6 +41,12 @@ in {
 
         confirm_os_window_close = 0;
 
+        # Tabs disabled - window management is handled by the WM
+        tab_bar_style = "hidden";
+
+        # Copy mouse selection to clipboard automatically
+        copy_on_select = "clipboard";
+
         # Cursor
         cursor_shape = "beam";
         cursor_blink_interval = 0.5;
@@ -85,6 +91,14 @@ in {
         map ctrl+c copy_to_clipboard
         map ctrl+v paste_from_clipboard
         map ctrl+shift+c send_text all \x03
+
+        # Disable tab functionality (default bindings)
+        map ctrl+shift+t discard_event
+        map ctrl+shift+q discard_event
+        map ctrl+shift+left discard_event
+        map ctrl+shift+right discard_event
+        map ctrl+shift+, discard_event
+        map ctrl+shift+. discard_event
       '';
     };
   };
