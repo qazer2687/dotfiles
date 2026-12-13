@@ -5,7 +5,7 @@
   base16,
   ...
 }: let
-  scheme = base16 "saga";
+  scheme = base16 "kanagawa-dragon";
 
   # Generated from the base16 scheme like the waybar module, so the config
   # directory in the repo carries no literal-hex Theme.qml of its own.
