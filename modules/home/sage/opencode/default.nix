@@ -107,6 +107,11 @@ in {
                 effect = "ask";
               }
               {
+                action = "todowrite";
+                resource = "*";
+                effect = "allow";
+              }
+              {
                 # Amass tools are read-only searches over public data.
                 action = "amass_*";
                 resource = "*";
@@ -212,6 +217,11 @@ in {
           }
           {
             action = "websearch";
+            resource = "*";
+            effect = "allow";
+          }
+          {
+            action = "todowrite";
             resource = "*";
             effect = "allow";
           }
