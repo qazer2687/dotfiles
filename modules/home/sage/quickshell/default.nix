@@ -44,7 +44,7 @@ Singleton {
 	readonly property int modulePadX: 16
 	readonly property int moduleHeight: barHeight - 2 * moduleMargin
 
-	readonly property string fontFamily: "Departure Mono"
+	readonly property string fontFamily: "TX02"
 	readonly property int fontSize: 15
 }
 '';

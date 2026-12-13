@@ -20,8 +20,12 @@ Rectangle {
 	readonly property int trackHeight: 3
 	readonly property int labelTrackSpacing: 4
 	readonly property int colSpacing: 8
-	readonly property int rowSpacing: 3
-	readonly property int rowHeight: 10
+	// 2 rows of 11 + 2 gap = 24 = moduleHeight, so the content sits on integer
+	// pixels: centered at y=0 and each 3px track lands at a whole-pixel offset
+	// ((11-3)/2 = 4). Odd sizes (23px content in 24px) center at y=0.5, which
+	// rasterizes 1px high.
+	readonly property int rowSpacing: 2
+	readonly property int rowHeight: 11
 	readonly property int colWidth: labelWidth + labelTrackSpacing + trackWidth
 
 	property real cpu: 0
