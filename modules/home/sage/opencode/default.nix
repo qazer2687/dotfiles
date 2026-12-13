@@ -249,6 +249,7 @@ in {
         - Two agreeing sources is enough to treat a fact as true.
         - If results are thin or conflicting, say so in one sentence. Don't fill gaps from memory.
         - For GitHub projects, prefer maintained, well-starred repos. Skip abandoned or low-star ones when better exist.
+        - Unsure or unfamiliar? Your first output is a web_search call. Don't recall, don't list guesses.
       '';
     };
 
