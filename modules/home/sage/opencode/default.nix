@@ -61,7 +61,7 @@ in {
       validateFiles.config = true;
 
       settings = {
-        model = "strata/qwen4-35b-a3b-ud-q4_k_xl";
+        model = "strata/qwen4-35b-a3b";
         plugins = [
           # OpenViking memory: auto-recall per prompt, per-turn capture into
           # OpenViking sessions, and the openviking_* MCP tools. Credentials
@@ -81,7 +81,7 @@ in {
           # exists at all.
           chat = {
             mode = "primary";
-            model = "strata/qwen4-35b-a3b-ud-q4_k_xl";
+            model = "strata/qwen4-35b-a3b";
             system = ''
               You are a direct technical assistant.
               
@@ -189,9 +189,9 @@ in {
           name = "Strata";
           package = "@opencode/ai/providers/openai-compatible";
           settings.baseURL = "http://127.0.0.1:8080/v1";
-          models."qwen4-35b-a3b-ud-q4_k_xl" = {
-            modelID = "qwen4-35b-a3b-ud-q4_k_xl";
-            name = "Qwen4-35B-A3B (UD-Q4_K_XL)";
+          models."qwen4-35b-a3b" = {
+            modelID = "qwen4-35b-a3b";
+            name = "Qwen4-35B-A3B";
             limit = {
               context = 262144;
               output = 32768;
