@@ -260,7 +260,6 @@ in {
       "opencode/firecrawl-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
       "opencode/parallel-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
       "opencode/context7-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
-      "opencode/playwright-extension-token" = {sopsFile = ../../../../secrets/opencode.yaml;};
       # OpenViking client config (server URL + API key), read by the
       # openviking opencode plugin and the ov CLI. Rendered to its real path
       # instead of /run/secrets; sops-install-secrets creates the directory.
