@@ -59,7 +59,8 @@
     #niri.enable = true;
     hyprlock.enable = true;
     hypridle.enable = true;
-    waybar.enable = true;
+    #waybar.enable = true;
+    quickshell.enable = true;
     mako.enable = true;
     tofi.enable = true;
     clipboard.enable = true;

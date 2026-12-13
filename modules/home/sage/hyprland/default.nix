@@ -307,7 +307,7 @@ in {
         hl.on("hyprland.start", function()
           hl.exec_cmd("hyprlock -q || loginctl terminate-session $XDG_SESSION_ID")
           hl.exec_cmd("pamixer --set-volume 50")
-          hl.exec_cmd("waybar")
+          ${lib.optionalString config.modules.quickshell.enable ''hl.exec_cmd("${config.programs.quickshell.package}/bin/qs -c bar")''}
           -- Polkit agent: needed for pkexec (Epic/EAC installers on immutable systems).
           hl.exec_cmd("${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent")
           hl.exec_cmd("${pkgs.wbg}/bin/wbg -s /home/alex/.config/wallpaper/wallpaper.png")
