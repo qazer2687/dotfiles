@@ -107,6 +107,12 @@ in {
                 effect = "ask";
               }
               {
+                # Amass tools are read-only searches over public data.
+                action = "amass_*";
+                resource = "*";
+                effect = "allow";
+              }
+              {
                 action = "openviking_*";
                 resource = "*";
                 effect = "allow";
@@ -146,7 +152,8 @@ in {
                 resource = "*";
                 effect = "ask";
               }
-            ];          };
+            ];
+          };
         };
 
         websearch = {provider = "random";};
@@ -155,6 +162,12 @@ in {
           type = "remote";
           url = "https://mcp.context7.com/mcp";
           headers.Authorization = "Bearer {file:${config.sops.secrets."opencode/context7-api-key".path}}";
+        };
+
+        # Amass biomedical evidence MCP; OAuth sign-in via /mcps, no API key.
+        mcp.servers.amass = {
+          type = "remote";
+          url = "https://mcp.amass.tech/mcp";
         };
 
         providers.strata = {
@@ -174,6 +187,7 @@ in {
               output = ["text"];
             };
           };
+        };
 
         permissions = [
           {
