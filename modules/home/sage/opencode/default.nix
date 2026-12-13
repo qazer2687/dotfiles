@@ -112,6 +112,16 @@ in {
                 effect = "allow";
               }
               {
+                action = "skill";
+                resource = "openviking-*";
+                effect = "allow";
+              }
+              {
+                action = "skill";
+                resource = "ov-*";
+                effect = "allow";
+              }
+              {
                 # Amass tools are read-only searches over public data.
                 action = "amass_*";
                 resource = "*";
@@ -223,6 +233,16 @@ in {
           {
             action = "todowrite";
             resource = "*";
+            effect = "allow";
+          }
+          {
+            action = "skill";
+            resource = "openviking-*";
+            effect = "allow";
+          }
+          {
+            action = "skill";
+            resource = "ov-*";
             effect = "allow";
           }
         ];
