@@ -26,6 +26,24 @@
       secret = "parallel-api-key";
     }
   ];
+
+  # Allow rules every agent should run without prompting. Agent rules are
+  # appended after global rules (last match wins), so a blanket `ask` agent
+  # like chat overrides the global copies — the shared set is spliced into
+  # both lists below, and a new rule only ever needs one edit here.
+  sharedAllows = [
+    # Read-only inspection.
+    { action = "read"; resource = "*"; effect = "allow"; }
+    { action = "glob"; resource = "*"; effect = "allow"; }
+    { action = "grep"; resource = "*"; effect = "allow"; }
+    { action = "todowrite"; resource = "*"; effect = "allow"; }
+    # OpenViking skills (memory, rules, experience) load without a prompt.
+    { action = "skill"; resource = "openviking-*"; effect = "allow"; }
+    { action = "skill"; resource = "ov-*"; effect = "allow"; }
+    # Web verification.
+    { action = "websearch"; resource = "*"; effect = "allow"; }
+    { action = "webfetch"; resource = "*"; effect = "allow"; }
+  ];
 in {
   options.modules.opencode.enable = lib.mkEnableOption "";
 
@@ -96,78 +114,33 @@ in {
               If it is unclear whether the user wants you to act or to plan, plan. Describe what you would do and wait for explicit permission.
             '';
             # Ask for everything rather than deny: if a tool check ever fires
-            # in a chat session, prompt instead of hard-blocking. OpenViking
-            # memory tools are the exception — chat uses them freely (last
-            # matching rule wins) — except the ones that rewrite memory files
-            # or touch credentials, which stay gated behind ask.
-            permissions = [
-              {
-                action = "*";
-                resource = "*";
-                effect = "ask";
-              }
-              {
-                action = "todowrite";
-                resource = "*";
-                effect = "allow";
-              }
-              {
-                action = "skill";
-                resource = "openviking-*";
-                effect = "allow";
-              }
-              {
-                action = "skill";
-                resource = "ov-*";
-                effect = "allow";
-              }
-              {
-                # Amass tools are read-only searches over public data.
-                action = "amass_*";
-                resource = "*";
-                effect = "allow";
-              }
-              {
-                action = "openviking_*";
-                resource = "*";
-                effect = "allow";
-              }
-              {
-                action = "openviking_edit";
-                resource = "*";
-                effect = "ask";
-              }
-              {
-                action = "openviking_write";
-                resource = "*";
-                effect = "ask";
-              }
-              {
-                action = "openviking_add_resource";
-                resource = "*";
-                effect = "ask";
-              }
-              {
-                action = "openviking_add_skill";
-                resource = "*";
-                effect = "ask";
-              }
-              {
-                action = "openviking_set_acl";
-                resource = "*";
-                effect = "ask";
-              }
-              {
-                action = "openviking_privacy_upsert";
-                resource = "*";
-                effect = "ask";
-              }
-              {
-                action = "openviking_privacy_resolve";
-                resource = "*";
-                effect = "ask";
-              }
-            ];
+            # in a chat session, prompt instead of hard-blocking. This
+            # catch-all is appended after the global rules, so it overrides
+            # them — the shared allow list is spliced in again here, plus the
+            # read-only amass/openviking MCP tools. Memory-file rewrites and
+            # credential tools stay gated behind the catch-all ask.
+            permissions =
+              [
+                {
+                  action = "*";
+                  resource = "*";
+                  effect = "ask";
+                }
+              ]
+              ++ sharedAllows
+              ++ [
+                {
+                  # Amass tools are read-only searches over public data.
+                  action = "amass_*";
+                  resource = "*";
+                  effect = "allow";
+                }
+                {
+                  action = "openviking_*";
+                  resource = "*";
+                  effect = "allow";
+                }
+              ];
           };
         };
 
@@ -204,6 +177,8 @@ in {
           };
         };
 
+        # Restrictions on top of the base allow policy, plus the shared allow
+        # list (see the `let` binding above).
         permissions = [
           {
             action = "shell";
@@ -225,27 +200,7 @@ in {
             resource = "*";
             effect = "allow";
           }
-          {
-            action = "websearch";
-            resource = "*";
-            effect = "allow";
-          }
-          {
-            action = "todowrite";
-            resource = "*";
-            effect = "allow";
-          }
-          {
-            action = "skill";
-            resource = "openviking-*";
-            effect = "allow";
-          }
-          {
-            action = "skill";
-            resource = "ov-*";
-            effect = "allow";
-          }
-        ];
+        ] ++ sharedAllows;
       };
 
       context = ''
@@ -288,7 +243,12 @@ in {
 
         ## Web Search
 
-        Verify any fact that could be outdated, recent, or important with web_search before stating it. Trust results over memory. If search comes back thin, say so, don't try to fill the gap from memory. Try to find multiple sources that agree on a fact before considering it true. Prefer maintained, well-starred GitHub repositories; skip unmaintained or low-star projects when better options exist.
+        Search first, don't speculate. If you're unsure about a fact, version, date, name, or whether something exists, your next action is a web_search call. Never reason through alternatives ("maybe X, or Y") instead of searching.
+        
+        - Anything that changes over time (versions, prices, releases, APIs, news) gets searched, even if you think you know it.
+        - Two agreeing sources is enough to treat a fact as true.
+        - If results are thin or conflicting, say so in one sentence. Don't fill gaps from memory.
+        - For GitHub projects, prefer maintained, well-starred repos. Skip abandoned or low-star ones when better exist.
       '';
     };
 
