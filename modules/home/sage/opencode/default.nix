@@ -43,6 +43,14 @@
     { action = "websearch"; resource = "*"; effect = "allow"; }
     { action = "webfetch"; resource = "*"; effect = "allow"; }
   ];
+
+  # Outlook mail MCP (read-only): the mail preset + --read-only registers 21
+  # tools, all Graph reads except download-bytes-to-file, which writes a
+  # local file and stays gated behind ask. Spliced into both lists below.
+  ms365Allows = [
+    { action = "ms365_*"; resource = "*"; effect = "allow"; }
+    { action = "ms365_download-bytes-to-file"; resource = "*"; effect = "ask"; }
+  ];
 in {
   options.modules.opencode.enable = lib.mkEnableOption "";
 
@@ -116,8 +124,8 @@ in {
             # in a chat session, prompt instead of hard-blocking. This
             # catch-all is appended after the global rules, so it overrides
             # them — the shared allow list is spliced in again here, plus the
-            # read-only amass/openviking MCP tools. Memory-file rewrites and
-            # credential tools stay gated behind the catch-all ask.
+            # read-only amass/openviking/ms365 MCP tools. Memory-file rewrites
+            # and credential tools stay gated behind the catch-all ask.
             permissions =
               [
                 {
@@ -139,7 +147,8 @@ in {
                   resource = "*";
                   effect = "allow";
                 }
-              ];
+              ]
+              ++ ms365Allows;
           };
         };
 
@@ -155,6 +164,21 @@ in {
         mcp.servers.amass = {
           type = "remote";
           url = "https://mcp.amass.tech/mcp";
+        };
+
+        # Outlook mail over Microsoft Graph, read-only. Sign in once with:
+        #   npx -y @softeria/ms-365-mcp-server@0.205.1 --login --preset mail --read-only
+        # (device-code flow; token cached and reused by the server below).
+        mcp.servers.ms365 = {
+          type = "local";
+          command = [
+            "npx"
+            "-y"
+            "@softeria/ms-365-mcp-server@0.205.1"
+            "--preset"
+            "mail"
+            "--read-only"
+          ];
         };
 
         providers.strata = {
@@ -199,7 +223,7 @@ in {
             resource = "*";
             effect = "allow";
           }
-        ] ++ sharedAllows;
+        ] ++ sharedAllows ++ ms365Allows;
       };
 
       context = ''
