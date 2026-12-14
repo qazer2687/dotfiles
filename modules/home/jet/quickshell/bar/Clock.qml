@@ -5,7 +5,10 @@ import Quickshell
 Item {
 	id: root
 	implicitWidth: clockText.implicitWidth
-	implicitHeight: clockText.implicitHeight
+	// Full module height: Row top-aligns its children, so a text-sized item
+	// sits high in the row. Filling the height centers it like the other modules.
+	height: Theme.moduleHeight
+	implicitHeight: height
 
 	SystemClock {
 		id: clock
@@ -18,6 +21,6 @@ Item {
 		text: Qt.formatDateTime(clock.date, "dd/MM/yy | HH:mm:ss")
 		color: Theme.fg
 		font.family: Theme.fontFamily
-		font.pixelSize: Theme.fontSize
+		font.pixelSize: 12
 	}
 }
