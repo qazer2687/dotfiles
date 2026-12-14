@@ -65,8 +65,8 @@ Variants {
 			visible: stats.battCell !== null && stats.battHovered
 			onVisibleChanged: if (visible) anchor.updateAnchor()
 
-			width: battPopupText.implicitWidth + 2 * Theme.modulePadX
-			height: battPopupText.implicitHeight + 2 * Theme.moduleMargin
+			implicitWidth: battPopupText.implicitWidth + 2 * Theme.modulePadX
+			implicitHeight: battPopupText.implicitHeight + 2 * Theme.moduleMargin
 
 			Rectangle {
 				anchors.fill: parent
