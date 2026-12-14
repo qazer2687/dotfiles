@@ -273,7 +273,7 @@ in {
           -- under greetd+uwsm hyprlock fails at startup and the terminate fallback
           -- killed the greeter session every boot (Hyprland runs as a uwsm unit bound
           -- to the session, so greetd crash-looped until start-limit-hit).
-          hl.exec_cmd("waybar")
+          ${lib.optionalString config.modules.quickshell.enable ''hl.exec_cmd("${config.programs.quickshell.package}/bin/qs -c bar")''}
           hl.exec_cmd("${pkgs.wbg}/bin/wbg -s /home/alex/.config/wallpaper/wallpaper.png")
           hl.exec_cmd("hyprctl hyprsunset temperature 3000")
         end)

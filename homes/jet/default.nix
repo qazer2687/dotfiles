@@ -49,7 +49,8 @@
     #niri.enable = true;
     #river.enable = true;
     hyprlock.enable = true;
-    waybar.enable = true;
+    #waybar.enable = true;
+    quickshell.enable = true;
     mako.enable = true;
     tofi.enable = true;
     hyprsunset.enable = true;
