@@ -35,6 +35,8 @@
     { action = "read"; resource = "*"; effect = "allow"; }
     { action = "glob"; resource = "*"; effect = "allow"; }
     { action = "grep"; resource = "*"; effect = "allow"; }
+    { action = "cat"; resource = "*"; effect = "allow"; }
+    { action = "echo"; resource = "*"; effect = "allow"; }
     { action = "todowrite"; resource = "*"; effect = "allow"; }
     { action = "skill"; resource = "openviking-*"; effect = "allow"; }
     { action = "skill"; resource = "ov-*"; effect = "allow"; }
@@ -205,7 +207,23 @@ in {
         
         When a requirement is ambiguous or there are several reasonable options, use the question tool with options instead of guessing. When presenting questions that have not been discussed before, explain them before asking.
 
+        ## Tool Usage
+
+        Prefer opencode's read, write, glob, grep, workdir, edit, and other built in commands over shell commands like ls, cat, echo, and cd.
+
+        Use opencode's built-in tools instead of shell commands:
+        - read instead of cat, head, tail, ls
+        - the glob tool instead of find
+        - the grep tool instead of running grep or rg in bash
+        - the edit tool to change existing files, the write tool to create new ones, never echo, heredocs or redirects
+        - the bash tool's workdir parameter instead of cd
+        
+        Use bash only for things with no built-in equivalent (git, flux, kubectl, builds, tests).
+        
+        ## MCP Usage
+                
         Use context7 MCP for understanding APIs and documentation.
+        Use amass for understanding pharmacology or health.
 
         ## Systems
 
@@ -247,6 +265,10 @@ in {
         - If results are thin or conflicting, say so in one sentence. Don't fill gaps from memory.
         - For GitHub projects, prefer maintained, well-starred repos. Skip abandoned or low-star ones when better exist.
         - Unsure or unfamiliar? Your first output is a web_search call. Don't recall, don't list guesses.
+        - For complex or important questions, break them down into 5 distinct sub-questions which target a different angle and do not overlap. Vary the information you seek across them: the core fact itself, what it depends on or means for the user, its current state and any new developments, concrete numbers or evidence, and it's limits, failures or alternatives. Do not produce 5 rewordings of the same question. Send each of the sub-questions as a standalone web_search tool call.
+        
+        If a query returns thin or off-topic results, rephrase it and search again instead of
+        moving on.
       '';
     };
 
