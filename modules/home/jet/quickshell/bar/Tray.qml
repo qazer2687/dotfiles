@@ -6,6 +6,9 @@ import Quickshell.Widgets
 
 Rectangle {
 	id: root
+	// Hidden entirely when no tray icons are registered; the Row then drops
+	// the tray (and its spacing) so Stats sits flush at the right edge.
+	visible: SystemTray.items.values.length > 0
 	color: Theme.bg
 	height: Theme.moduleHeight
 	implicitHeight: height

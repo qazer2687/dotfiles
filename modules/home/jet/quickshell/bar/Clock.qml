@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 
-// Centered clock: dd/MM/yy | HH:mm:ss.
+// Clock for the left group (after the workspaces): dd/MM/yy | HH:mm:ss.
 Item {
 	id: root
 	implicitWidth: clockText.implicitWidth

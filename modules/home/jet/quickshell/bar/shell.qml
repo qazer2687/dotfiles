@@ -28,18 +28,19 @@ Variants {
 		Row {
 			id: leftGroup
 			anchors.left: parent.left
-			anchors.leftMargin: Theme.moduleMargin
+			anchors.leftMargin: Theme.edgeMargin
 			anchors.verticalCenter: parent.verticalCenter
 			spacing: Theme.moduleGap
 			height: Theme.moduleHeight
 
 			Workspaces {}
+			Clock {}
 		}
 
 		Row {
 			id: rightGroup
 			anchors.right: parent.right
-			anchors.rightMargin: Theme.moduleMargin
+			anchors.rightMargin: Theme.edgeMargin
 			anchors.verticalCenter: parent.verticalCenter
 			spacing: Theme.moduleGap
 			height: Theme.moduleHeight
@@ -48,10 +49,6 @@ Variants {
 				id: stats
 			}
 			Tray {}
-		}
-
-		Clock {
-			anchors.centerIn: parent
 		}
 
 		// Battery hover popup: shows just the charge percentage below the BAT

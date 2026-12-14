@@ -38,8 +38,11 @@ Singleton {
 	readonly property color track: base02
 	readonly property color inactive: base03
 
-	readonly property int barHeight: 32
-	readonly property int moduleMargin: 4
+	// Bar height matches the old waybar (28px); modules keep 2px margins like
+	// waybar's, and the bar edges get waybar's 20px clock/battery margins.
+	readonly property int barHeight: 28
+	readonly property int moduleMargin: 2
+	readonly property int edgeMargin: 20
 	readonly property int moduleGap: 8
 	readonly property int modulePadX: 16
 	readonly property int moduleHeight: barHeight - 2 * moduleMargin
