@@ -17,7 +17,6 @@
     nautilus
     lutris
     lmstudio
-    obs-studio
     boxflat
     vial
 
@@ -71,6 +70,7 @@
     vscode.enable = true;
     zed.enable = true;
     strata-tray.enable = true;
+    obs.enable = true;
 
     # Gaming
     mangohud.enable = true;
