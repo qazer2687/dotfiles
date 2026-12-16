@@ -93,9 +93,8 @@ Rectangle {
 
 		Rectangle {
 			Layout.alignment: Qt.AlignVCenter
-			width: 5
-			height: 5
-			radius: 2.5
+			width: 8
+			height: 8
 			color: root.dotColor
 
 			Behavior on color {
