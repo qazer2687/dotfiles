@@ -45,6 +45,7 @@ Variants {
 			spacing: Theme.moduleGap
 			height: Theme.moduleHeight
 
+			Strata {}
 			Stats {}
 			Tray {}
 		}
