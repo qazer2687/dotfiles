@@ -13,7 +13,7 @@ Rectangle {
 	implicitHeight: height
 
 	readonly property string url: "http://127.0.0.1:8080/metrics"
-	readonly property int textSize: 8
+	readonly property int textSize: 10
 
 	property bool online: false
 	property int running: 0
