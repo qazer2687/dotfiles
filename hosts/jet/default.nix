@@ -52,6 +52,8 @@
       # Enables the pixels horizontal of the notch.
       # Note that apple_dcp has been renamed to appledrm.
       "appledrm.show_notch=1"
+      "zswap.enabled=1"
+      "zswap.max_pool_percent=50"
 
       # Quiet boot.
       #"quiet"
@@ -62,7 +64,7 @@
     ];
     kernel.sysctl = {
       # Swap aggressively into zram (cheap, in-RAM); no swap readahead.
-      "vm.swappiness" = 180;
+      "vm.swappiness" = 100;
       "vm.page-cluster" = 0;
 
       "vm.mmap_rnd_bits" = 24;
@@ -167,7 +169,7 @@
     xdg.enable = true;
     networkmanager.enable = true;
     tailscale.enable = true;
-    zram.enable = true;
+    zram.enable = false;
     platformio.enable = true;
     easyeffects.enable = true;
     #flatpak.enable = true;
