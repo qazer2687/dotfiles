@@ -254,6 +254,7 @@
     # AI
     #ollama.enable = true;
     #llamacpp.enable = true;
+    llama-embed.enable = true;
   };
 
   programs.nix-ld.enable = true;
