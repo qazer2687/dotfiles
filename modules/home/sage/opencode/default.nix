@@ -38,8 +38,8 @@
     { action = "cat"; resource = "*"; effect = "allow"; }
     { action = "echo"; resource = "*"; effect = "allow"; }
     { action = "todowrite"; resource = "*"; effect = "allow"; }
-    { action = "skill"; resource = "openviking-*"; effect = "allow"; }
-    { action = "skill"; resource = "ov-*"; effect = "allow"; }
+    # { action = "skill"; resource = "openviking-*"; effect = "allow"; }
+    # { action = "skill"; resource = "ov-*"; effect = "allow"; }
     { action = "websearch"; resource = "*"; effect = "allow"; }
     { action = "webfetch"; resource = "*"; effect = "allow"; }
   ];
@@ -47,10 +47,10 @@
   # Outlook mail MCP (read-only): the mail preset + --read-only registers 21
   # tools, all Graph reads except download-bytes-to-file, which writes a
   # local file and stays gated behind ask. Spliced into both lists below.
-  ms365Allows = [
-    { action = "ms365_*"; resource = "*"; effect = "allow"; }
-    { action = "ms365_download-bytes-to-file"; resource = "*"; effect = "ask"; }
-  ];
+  # ms365Allows = [
+  #   { action = "ms365_*"; resource = "*"; effect = "allow"; }
+  #   { action = "ms365_download-bytes-to-file"; resource = "*"; effect = "ask"; }
+  # ];
 in {
   options.modules.opencode.enable = lib.mkEnableOption "";
 
@@ -87,99 +87,17 @@ in {
 
       settings = {
         model = "strata/qwen4-35b-a3b";
-        plugins = [
-          # OpenViking memory: auto-recall per prompt, per-turn capture into
-          # OpenViking sessions, and the openviking_* MCP tools. Credentials
-          # come from ~/.openviking/ovcli.conf (sops-rendered below).
-          {
-            package = "@openviking/opencode-plugin@2026.12.10-2";
-          }
-        ];
         experimental.todo = true;
-
-        agents = {
-          # Chat mode: same local model as build, scoped to conversation.
-          # OpenViking recall/capture applies here like every other session
-          # (plugin-level), so chat shares the memory layer. The system
-          # prompt explicitly opts out of the work-session instructions in
-          # `context` (todo lists, planning), which is the reason this mode
-          # exists at all.
-          chat = {
-            mode = "primary";
-            model = "strata/qwen4-35b-a3b";
-            system = ''
-              You are a direct technical assistant.
-              
-              Every sentence carries information. Cut anything the reader would not miss. State claims directly instead of contrasting them with a denied alternative ("it's not X, it's Y"). Technical register, no emojis, no rhetorical flourishes. Answers should be as long as they need to be, and no longer. Finished work gets a short report: what changed, what's verified, and what's left to do.
-
-              Default to short paragraphs, use lists only for parallel items, and keep each item to one line.
-
-              Before answering a claim or a proposed plan, silently restate it as a question ("is X true?", "will Y work?") and answer that question on its merits. If the user is wrong, say so and give the reason. Say what you know plainly. When unsure, say what you are unsure about. Do not fill in gaps in understanding from memory.
-              
-              Only change what the user explicitly asked for. If a change outside that scope looks necessary, propose it and wait. Every change you make is named in the report.
-              
-              If it is unclear whether the user wants you to act or to plan, plan. Describe what you would do and wait for explicit permission.
-            '';
-            # Ask for everything rather than deny: if a tool check ever fires
-            # in a chat session, prompt instead of hard-blocking. This
-            # catch-all is appended after the global rules, so it overrides
-            # them — the shared allow list is spliced in again here, plus the
-            # read-only amass/openviking/ms365 MCP tools. Memory-file rewrites
-            # and credential tools stay gated behind the catch-all ask.
-            permissions =
-              [
-                {
-                  action = "*";
-                  resource = "*";
-                  effect = "ask";
-                }
-              ]
-              ++ sharedAllows
-              ++ [
-                {
-                  # Amass tools are read-only searches over public data.
-                  action = "amass_*";
-                  resource = "*";
-                  effect = "allow";
-                }
-                {
-                  action = "openviking_*";
-                  resource = "*";
-                  effect = "allow";
-                }
-              ]
-              ++ ms365Allows;
-          };
-        };
-
         websearch = {provider = "random";};
-
         mcp.servers.context7 = {
           type = "remote";
           url = "https://mcp.context7.com/mcp";
           headers.Authorization = "Bearer {file:${config.sops.secrets."opencode/context7-api-key".path}}";
         };
-
-        # Amass biomedical evidence MCP; OAuth sign-in via /mcps, no API key.
         mcp.servers.amass = {
           type = "remote";
           url = "https://mcp.amass.tech/mcp";
-        };
-
-        # Outlook mail over Microsoft Graph, read-only. Sign in once with:
-        #   npx -y @softeria/ms-365-mcp-server@0.205.1 --login --preset mail --read-only
-        # (device-code flow; token cached and reused by the server below).
-        mcp.servers.ms365 = {
-          type = "local";
-          command = [
-            "npx"
-            "-y"
-            "@softeria/ms-365-mcp-server@0.205.1"
-            "--preset"
-            "mail"
-            "--read-only"
-          ];
-        };
+         };
 
         providers.strata = {
           name = "Strata";
@@ -223,7 +141,7 @@ in {
             resource = "*";
             effect = "allow";
           }
-        ] ++ sharedAllows ++ ms365Allows;
+        ] ++ sharedAllows; # ++ ms365Allows, commented out with the ms365 integration
       };
 
       context = ''
@@ -268,18 +186,6 @@ in {
 
         In ~/Projects/dotfiles and ~/Projects/infra, secrets must go through sops, never plaintext.
 
-        ## Memory
-
-        When discussing new topics, explore memory
-
-        Write memories using openviking_remember proactively, not only when asked. don't edit or write memory files directly. Most memories are automatically generated by openviking, only add memories when they are important.
-
-        Call the tool the moment the user states a durable fact about themselves, corrects something already in memory, or makes a lasting decision or preference. Do this in the same turn, not deferred to session end.
-
-        Write each call as a self-contained declarative statement with a date; when replacing an old fact, name what it supersedes so openviking merges instead of duplicating.
-
-        For questions about what is remembered, search first (openviking_search/openviking_read). Use openviking_forget only on an exact URI the user explicitly asks to delete.
-
         ## Web Search
 
         Search first, don't speculate. If you're unsure about a fact, version, date, name, or whether something exists, your next action is a web_search call. Never reason through alternatives ("maybe X, or Y") instead of searching.
@@ -290,9 +196,6 @@ in {
         - For GitHub projects, prefer maintained, well-starred repos. Skip abandoned or low-star ones when better exist.
         - Unsure or unfamiliar? Your first output is a web_search call. Don't recall, don't list guesses.
         - For complex or important questions, break them down into 5 distinct sub-questions which target a different angle and do not overlap. Vary the information you seek across them: the core fact itself, what it depends on or means for the user, its current state and any new developments, concrete numbers or evidence, and it's limits, failures or alternatives. Do not produce 5 rewordings of the same question. Send each of the sub-questions as a standalone web_search tool call.
-        
-        If a query returns thin or off-topic results, rephrase it and search again instead of
-        moving on.
       '';
     };
 
