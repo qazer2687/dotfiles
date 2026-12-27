@@ -149,6 +149,10 @@ in {
         
         When a requirement is ambiguous or there are several reasonable options, use the question tool with options instead of guessing. When presenting questions that have not been discussed before, explain them before asking.
 
+        ## Agentic Coding
+
+        Write no comments unless the reason for something isn't clear from the code. One line max. Never describe what the code does or what you changed. Never use em-dashes.
+
         ## Tool Usage
 
         Prefer opencode's read, write, glob, grep, workdir, edit, and other built in commands over shell commands like ls, cat, echo, and cd.
