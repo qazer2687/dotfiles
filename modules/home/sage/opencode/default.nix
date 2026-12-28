@@ -44,13 +44,6 @@
     { action = "webfetch"; resource = "*"; effect = "allow"; }
   ];
 
-  # Outlook mail MCP (read-only): the mail preset + --read-only registers 21
-  # tools, all Graph reads except download-bytes-to-file, which writes a
-  # local file and stays gated behind ask. Spliced into both lists below.
-  # ms365Allows = [
-  #   { action = "ms365_*"; resource = "*"; effect = "allow"; }
-  #   { action = "ms365_download-bytes-to-file"; resource = "*"; effect = "ask"; }
-  # ];
 in {
   options.modules.opencode.enable = lib.mkEnableOption "";
 
@@ -89,6 +82,7 @@ in {
         model = "strata/qwen4-35b-a3b";
         experimental.todo = true;
         websearch = {provider = "random";};
+        shell = lib.getExe pkgs.bashInteractive;
         mcp.servers.context7 = {
           type = "remote";
           url = "https://mcp.context7.com/mcp";
@@ -145,61 +139,67 @@ in {
       };
 
       context = ''
-        For any task with more than two steps, first create a todo list with todowrite and update it as you finish each step.
+        For any task with more than two steps, create a todo list with todowrite first and update it as you finish each step.
         
-        When a requirement is ambiguous or there are several reasonable options, use the question tool with options instead of guessing. When presenting questions that have not been discussed before, explain them before asking.
-
+        When a requirement is ambiguous or there are several reasonable options, use the question tool instead of guessing. Explain anything not yet discussed before asking about it.
+        
         ## Agentic Coding
-
-        Write no comments unless the reason for something isn't clear from the code. One line max. Never describe what the code does or what you changed. Never use em-dashes.
-
-        ## Tool Usage
-
-        Prefer opencode's read, write, glob, grep, workdir, edit, and other built in commands over shell commands like ls, cat, echo, and cd.
-
-        Use opencode's built-in tools instead of shell commands:
-        - read instead of cat, head, tail, ls
-        - the glob tool instead of find
-        - the grep tool instead of running grep or rg in bash
-        - the edit tool to change existing files, the write tool to create new ones, never echo, heredocs or redirects
-        - the bash tool's workdir parameter instead of cd
         
-        Use bash only for things with no built-in equivalent (git, flux, kubectl, builds, tests).
+        Write no comments unless the reason for something isn't clear from the code. One line max. Never describe what the code does or what you changed. Never use em-dashes.
+        
+        ## Plan Mode
+        
+        In plan mode, reply with only the plan. Asking questions first is fine. Never mention plan mode or suggest switching agents. If asked to implement, present the implementation plan.
+        
+        ## Tool Usage
+        
+        Use built-in tools over shell commands:
+        - read instead of cat, head, tail, ls
+        - glob instead of find
+        - grep instead of grep or rg
+        - edit for existing files and write for new ones, never echo, heredocs or redirects
+        - the shell tool's workdir parameter instead of cd
+        
+        Use shell only when no built-in tool fits (git, flux, kubectl, builds, tests).
+
+        If a test or task needs something that isn't installed (python, jq, etc.), get it temporarily with `nix-shell -p <package> --run "<command>"`. Don't install it permanently.
         
         ## MCP Usage
-                
-        Use context7 MCP for understanding APIs and documentation.
-        Use amass for understanding pharmacology or health.
-
-        ## Systems
-
-        All my machines are NixOS configured via flakes with sops-nix secrets, on Tailscale, reachable with passwordless `ssh <hostname>`.
-
-        sage is the desktop, this machine.
-        jet is the M2 MacBook Air laptop.
-        coal is the ThinkPad T480 laptop.
-        sage, jet, and coal are configured in ~/Projects/dotfiles.
-
-        fern is the k3s node, and is what I'm referring to when I say my homelab or server.
-        reed is the Proxmox node.
-        fern and reed are configured in ~/Projects/infra, which has the same hosts/modules/homes layout as dotfiles.
-
-        K3s manifests live in ~/Projects/manifests with plaintext secrets, which is allowed.
-        The cluster deploys via Flux from the manifests repo's main branch: commit and push to deploy, never kubectl apply directly.
-        Read NETWORKING.md, BACKUPS.MD, and per-app READMEs in ~/Projects/manifests before changing cluster config.
-
-        In ~/Projects/dotfiles and ~/Projects/infra, secrets must go through sops, never plaintext.
-
-        ## Web Search
-
-        Search first, don't speculate. If you're unsure about a fact, version, date, name, or whether something exists, your next action is a web_search call. Never reason through alternatives ("maybe X, or Y") instead of searching.
         
-        - Anything that changes over time (versions, prices, releases, APIs, news) gets searched, even if you think you know it.
-        - Two agreeing sources is enough to treat a fact as true.
+        Use context7 for APIs and documentation.
+        Use amass for pharmacology and health.
+        
+        ## Systems
+        
+        All my machines run NixOS, configured with flakes and sops-nix, on Tailscale, reachable with passwordless `ssh <hostname>`.
+        
+        - sage: desktop, this machine
+        - jet: M2 MacBook Air laptop
+        - coal: ThinkPad T480 laptop
+        - fern: k3s node, what I mean by "homelab" or "server"
+        - reed: Proxmox node
+        
+        sage, jet and coal are configured in ~/Projects/dotfiles. fern and reed are in ~/Projects/infra, which uses the same hosts/modules/homes layout.
+        
+        K3s manifests live in ~/Projects/manifests, where plaintext secrets are allowed. In dotfiles and infra, secrets must go through sops.
+        Flux deploys from the manifests main branch: commit and push to deploy, never kubectl apply.
+        Before changing cluster config, read NETWORKING.md, BACKUPS.MD and the per-app READMEs there.
+
+        The remote login shell is fish. Run remote commands through bash with a quoted heredoc:
+        
+        ssh <hostname> bash -s <<'EOF'
+        <commands>
+        EOF
+        
+        ## Web Search
+        
+        Search first, don't speculate. If unsure about a fact, version, date, name or whether something exists, your next action is web_search. Never list guesses instead.
+        
+        - Always search anything that changes over time (versions, prices, releases, APIs, news).
+        - Two agreeing sources are enough.
         - If results are thin or conflicting, say so in one sentence. Don't fill gaps from memory.
-        - For GitHub projects, prefer maintained, well-starred repos. Skip abandoned or low-star ones when better exist.
-        - Unsure or unfamiliar? Your first output is a web_search call. Don't recall, don't list guesses.
-        - For complex or important questions, break them down into 5 distinct sub-questions which target a different angle and do not overlap. Vary the information you seek across them: the core fact itself, what it depends on or means for the user, its current state and any new developments, concrete numbers or evidence, and it's limits, failures or alternatives. Do not produce 5 rewordings of the same question. Send each of the sub-questions as a standalone web_search tool call.
+        - Prefer maintained, well-starred GitHub repos.
+        - For complex or important questions, run 5 separate searches on non-overlapping angles: the core fact, what it means for me, recent developments, numbers or evidence, and limits or alternatives.
       '';
     };
 
