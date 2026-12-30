@@ -203,6 +203,7 @@ in
           "amdgpu.gpu_recovery=1"
           "noretry=0"
           "amdgpu.ppfeaturemask=0xfffd3fff"
+          "root=fstab"
         ];
 
         boot.kernelPatches = lib.mkForce [ ];
