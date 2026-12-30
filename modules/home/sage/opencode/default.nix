@@ -78,6 +78,11 @@ in {
 
       validateFiles.config = true;
 
+      # Official Blood language skill, vendored from anomalyco/blood @ v0.0.28.
+      skills = {
+        blood = ./skills/blood;
+      };
+
       settings = {
         model = "strata/qwen4-35b-a3b";
         experimental.todo = true;
