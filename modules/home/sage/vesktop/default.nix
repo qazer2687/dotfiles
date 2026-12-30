@@ -8,6 +8,9 @@
   config = lib.mkIf config.modules.vesktop.enable {
     programs.vesktop = {
       enable = true;
+      # Vesktop rewrites settings.json at runtime; merge declarative settings
+      # into the app-owned file instead of managing it (avoids clobber).
+      mutableSettings = true;
       settings = {
         arRPC = true;
         disableMinSize = true;
