@@ -35,11 +35,39 @@ pub fn Conn.new() -> Conn {
     Conn { inbox: std.bytes.Bytes.with_capacity(4096), outbox: std.bytes.Bytes.with_capacity(4096) }
 }
 
-/// The keys and values, and every open client keyed by its descriptor. Clients are held by raw
-/// descriptor because a map holds only copied values and `std.os.Fd` is linear.
+priv struct Client {
+    priv raw: i32,
+    priv fd: std.os.Fd,
+    priv conn: Conn,
+}
+
+/// The keys and values, and every open client with its owned linear descriptor.
 pub struct Server {
-    data: Map<str, str>,
-    conns: Map<i32, Conn>,
+    priv data: Map<str, str>,
+    priv clients: Vec<Client>,
+}
+
+priv fn find_client(clients: Vec<Client>, raw: i32) -> Option<u64> {
+    let items = clients.view_linear()
+    for i in 0..items.len() {
+        if items[i].raw == raw {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+priv fn take_client(mut s: Server, raw: i32) -> Option<Client> {
+    let .Some(idx) = find_client(s.clients, raw) else { return .None }
+    try { .Some(s.clients.swap_remove(idx)?) } catch { std.NotFound {} => .None }
+}
+
+priv fn close_server(move s: Server) needs { std.sys.Net } {
+    let Server { clients, .. } = move s
+    Vec.drain_with<Client>(move clients, |move cl: Client| {
+        let Client { fd, .. } = move cl
+        close_fd(move fd)
+    })
 }
 
 /// What one socket call did: moved `n` bytes, had nothing to move now, saw the peer's clean end
@@ -109,31 +137,24 @@ pub fn watch(mut poll: std.sys.Poller, fd: i32, interest: std.sys.Interest) -> b
     watch_token(mut poll, fd, fd.to_u64() + 1, interest)
 }
 
-/// Closes raw `fd` through `std.sys.Net`; a descriptor already gone is not an error.
-pub fn close_fd(fd: i32) needs { std.sys.Net } {
-    let f = std.os.from_raw(fd)
-    std.sys.Net.close_quiet(move f)
+/// Closes `fd` through `std.sys.Net`; a descriptor already gone is not an error.
+pub fn close_fd(move fd: std.os.Fd) needs { std.sys.Net } {
+    std.sys.Net.close_quiet(move fd)
 }
 
 /// One `std.sys.Net` read onto the end of `into`.
-pub fn read_some(fd: i32, mut into: std.bytes.Bytes) -> Step needs { std.sys.Net } {
-    let f = std.os.from_raw(fd)
-    let got: Step = try {
-        let n = std.sys.Net.recv_upto(f, mut into, 4096)?
+pub fn read_some(fd: std.os.Fd, mut into: std.bytes.Bytes) -> Step needs { std.sys.Net } {
+    try {
+        let n = std.sys.Net.recv_upto(fd, mut into, 4096)?
         if n == 0 { .Ended } else { .Moved(n) }
     } catch { err => step_of(err) }
-    let _ = std.os.into_raw(move f)
-    got
 }
 
-/// One `std.sys.Net` write of `tx[from..]` on raw `fd`.
-pub fn write_some(fd: i32, tx: std.bytes.Bytes, from: u64) -> Step needs { std.sys.Net } {
-    let f = std.os.from_raw(fd)
-    let put: Step = try {
-        .Moved(std.sys.Net.send_from(f, tx, from)?)
+/// One `std.sys.Net` write of `tx[from..]` on `fd`.
+pub fn write_some(fd: std.os.Fd, tx: std.bytes.Bytes, from: u64) -> Step needs { std.sys.Net } {
+    try {
+        .Moved(std.sys.Net.send_from(fd, tx, from)?)
     } catch { err => step_of(err) }
-    let _ = std.os.into_raw(move f)
-    put
 }
 
 /// Appends each whole line in `c.inbox` to `c.outbox` as its answer, and keeps the partial line.
@@ -162,7 +183,11 @@ pub fn take(mut data: Map<str, str>, mut c: Conn) {
 
 /// Writes `c.outbox` to `fd` until it is empty or the socket is full (`EAGAIN`), keeping what is
 /// left. Returns whether the client is still open: `false` when a write failed for good.
-pub fn flush(mut poll: std.sys.Poller, fd: i32, mut c: Conn) -> bool needs { std.sys.Poll, std.sys.Net } {
+pub fn flush(
+    mut poll: std.sys.Poller,
+    fd: std.os.Fd,
+    mut c: Conn,
+) -> bool needs { std.sys.Poll, std.sys.Net } {
     let sent: Step = loop (at: u64 = 0) {
         if at == c.outbox.len() {
             break .Moved(at)
@@ -176,39 +201,52 @@ pub fn flush(mut poll: std.sys.Poller, fd: i32, mut c: Conn) -> bool needs { std
     match sent {
         .Moved(n) => {
             c.outbox.consume(n)
-            let interest = if c.outbox.len() > 0 { std.sys.Interest.of(.Writable) } else { std.sys.Interest.of(.Readable) }
-            watch(mut poll, fd, interest)
+            let interest = if c.outbox.len() > 0 {
+                std.sys.Interest.of(.Writable)
+            } else {
+                std.sys.Interest.of(.Readable)
+            }
+            watch(mut poll, fd.borrow().raw_fd(), interest)
         },
         _ => false,
     }
 }
 
-/// Closes client `fd` and forgets it; the queue drops its registration with the descriptor.
-pub fn hang_up(mut s: Server, mut poll: std.sys.Poller, fd: i32) needs { std.sys.Poll, std.sys.Net } {
-    let _ = s.conns.remove(fd)
-    std.sys.Poll.deregister(mut poll, fd) ?? ()
-    close_fd(fd)
+/// Closes client `raw` and forgets it; the queue drops its registration with the descriptor.
+pub fn hang_up(
+    mut s: Server,
+    mut poll: std.sys.Poller,
+    raw: i32,
+) needs { std.sys.Poll, std.sys.Net } {
+    std.sys.Poll.deregister(mut poll, raw) ?? ()
+    let held = take_client(mut s, raw)
+    if move held is .Some(cl) {
+        let Client { fd, .. } = move cl
+        close_fd(move fd)
+    }
 }
 
 /// Accepts every pending connection, until `EAGAIN` says the backlog is empty. Any other error
 /// also ends this round; the listener stays watched.
-pub fn accept_all(mut s: Server, mut poll: std.sys.Poller, listener: i32) needs { std.sys.Poll, std.sys.Net } {
+pub fn accept_all(
+    mut s: Server,
+    mut poll: std.sys.Poller,
+    listener: std.os.Fd,
+) needs { std.sys.Poll, std.sys.Net } {
     loop {
-        let l = std.os.from_raw(listener)
         let next: Option<std.os.Fd> = try {
-            .Some(std.sys.Net.accept_nonblocking(l)?)
+            .Some(std.sys.Net.accept_nonblocking(listener)?)
         } catch {
             std.sys.IoError { kind: _, path: _ } => .None,
         }
-        let _ = std.os.into_raw(move l)
-        match next {
+        match move next {
             .None => break,
             .Some(client) => {
-                let fd = std.os.into_raw(move client)
-                if watch(mut poll, fd, std.sys.Interest.of(.Readable)) {
-                    s.conns.insert(fd, Conn.new())
+                let raw = client.borrow().raw_fd()
+                if watch(mut poll, raw, std.sys.Interest.of(.Readable)) {
+                    s.clients.push_linear(Client { raw, fd: move client, conn: Conn.new() })
                 } else {
-                    close_fd(fd)
+                    close_fd(move client)
                 }
                 continue
             },
@@ -216,18 +254,21 @@ pub fn accept_all(mut s: Server, mut poll: std.sys.Poller, listener: i32) needs 
     }
 }
 
-/// Reads once from client `fd` and answers what arrived, or writes what was left (`writable`).
-pub fn on_client(mut s: Server, mut poll: std.sys.Poller, fd: i32, writable: bool, dead: bool) needs { std.sys.Poll, std.sys.Net } {
-    let found = s.conns.contains(fd)
-    if !found {
-        return
-    }
+/// Reads once from client `raw` and answers what arrived, or writes what was left (`writable`).
+pub fn on_client(
+    mut s: Server,
+    mut poll: std.sys.Poller,
+    raw: i32,
+    writable: bool,
+    dead: bool,
+) needs { std.sys.Poll, std.sys.Net } {
+    let .Some(cl) = take_client(mut s, raw) else { return }
+    let Client { raw: client_raw, fd, conn: c } = move cl
     if dead {
-        hang_up(mut s, mut poll, fd)
+        std.sys.Poll.deregister(mut poll, client_raw) ?? ()
+        close_fd(move fd)
         return
     }
-    let held = s.conns.remove(fd)
-    let .Some(c) = held else { return }
     let open = if writable {
         flush(mut poll, fd, mut c)
     } else {
@@ -237,23 +278,28 @@ pub fn on_client(mut s: Server, mut poll: std.sys.Poller, fd: i32, writable: boo
                 flush(mut poll, fd, mut c)
             },
             .Blocked => {
-                watch(mut poll, fd, std.sys.Interest.of(.Readable))
+                watch(mut poll, client_raw, std.sys.Interest.of(.Readable))
             },
             _ => false,
         }
     }
     if open {
-        s.conns.insert(fd, move c)
+        s.clients.push_linear(Client { raw: client_raw, fd: move fd, conn: move c })
     } else {
-        std.sys.Poll.deregister(mut poll, fd) ?? ()
-        close_fd(fd)
+        std.sys.Poll.deregister(mut poll, client_raw) ?? ()
+        close_fd(move fd)
     }
 }
 
-/// Serves on raw `listener` from `poll` until waiting fails, and returns that failure.
-pub fn run(listener: i32, mut poll: std.sys.Poller) -> std.sys.IoError needs { std.sys.Poll, std.sys.Net } {
-    let s = Server { data: Map.new(), conns: Map.new() }
-    let watched = watch_token(mut poll, listener, LISTENER, std.sys.Interest.of(.Readable))
+/// Serves on `listener` from `poll` until waiting fails, and returns that failure.
+pub fn run(
+    listener: std.os.Fd,
+    mut poll: std.sys.Poller,
+) -> std.sys.IoError needs { std.sys.Poll, std.sys.Net } {
+    let s = Server { data: Map.new(), clients: Vec.new_linear<Client>() }
+    defer close_server(move s)
+    let listener_raw = listener.borrow().raw_fd()
+    let watched = watch_token(mut poll, listener_raw, LISTENER, std.sys.Interest.of(.Readable))
     if !watched {
         return std.sys.io(std.sys.IoKind.Invalid, "listener")
     }
@@ -266,7 +312,8 @@ pub fn run(listener: i32, mut poll: std.sys.Poller) -> std.sys.IoError needs { s
                 if ev.token.raw == LISTENER {
                     accept_all(mut s, mut poll, listener)
                 } else {
-                    on_client(mut s, mut poll, (ev.token.raw - 1).to_i32(), ev.writable, ev.hangup || ev.error)
+                    let raw = (ev.token.raw - 1).to_i32()
+                    on_client(mut s, mut poll, raw, ev.writable, ev.hangup || ev.error)
                 }
             }
             .None
@@ -289,9 +336,8 @@ pub fn serve(port: u16) needs { std.sys.Poll, std.sys.Net } fails { std.sys.IoEr
     } catch {
         err => .Some(err),
     }
-    let raw = std.os.into_raw(move listener)
     if blocked is .Some(value) {
-        close_fd(raw)
+        close_fd(move listener)
         fail value
     }
     let poll: Option<std.sys.Poller> = try {
@@ -301,14 +347,14 @@ pub fn serve(port: u16) needs { std.sys.Poll, std.sys.Net } fails { std.sys.IoEr
     }
     match poll {
         .None => {
-            close_fd(raw)
+            close_fd(move listener)
             fail std.sys.io(std.sys.IoKind.Invalid, "poll")
         },
         .Some(queue) => {
             let q = queue
-            let stopped = run(raw, mut q)
+            let stopped = run(listener, mut q)
             std.sys.Poll.close(mut q) ?? ()
-            close_fd(raw)
+            close_fd(move listener)
             fail stopped
         },
     }

@@ -41,16 +41,16 @@ called on the type's name; a resource opens with `T.open`.
 
 ## Visibility
 
-Write `pub` on items and `pub struct` fields other files use. Under the planned `pub`-only rule,
-bare top-level items will be package-private, bare struct fields `(pkg, ns)`-private, and `@sealed`
-will mark sealed traits and services. Today bare items still parse as public, so do not leave new
-local helpers bare: write `priv` on hidden items/fields, and keep existing `priv` unless changing
-lookup. A trait's own same-home primary `@deriver` may emit its `priv fn` ops (calls stay sealed).
+Write `pub` on items and `pub struct` fields other files use. Bare items still parse as public
+(planned: pkg-private items, `(pkg, ns)`-private fields); mark hidden items/fields `priv` and keep
+existing `priv` unless changing lookup. Bare `@sealed` seals a `trait` (`impl`), non-extern
+`service` (`layer L: S`; `provide` and `layer X = { ... }` stay open) or `struct` (literals, `..`,
+patterns) to its exact home; `pub` fields stay readable/writable (keep invariant fields `priv`). A
+trait's same-home primary `@deriver` may impl its own `@sealed` trait or `priv fn` ops (calls stay sealed).
 
-Each package can declare `p.helper` once, whether the declaration is `priv`, `pub` or bare.
-Changing files or visibility does not make a second declaration legal. Rename one side of a
-`duplicate_definition` (`load --allow-partial` was removed). Local variables may
-shadow top-level names, and `Left.get` and `Right.get` are different names.
+Each package can declare `p.helper` once (`priv`, `pub` or bare); changing files or visibility
+does not allow a second. Rename one side of a `duplicate_definition`. Locals may shadow top-level
+names, and `Left.get` and `Right.get` are distinct.
 
 In `namespace p`, `helper()` can use a sibling file's `priv fn helper` in the same package.
 A different package may have its own private helper or export that name, but it cannot use
@@ -61,9 +61,9 @@ file that declares a private helper can use its qualified name. A private compan
 `priv fn Line.total` is available only in its own file, even for `line.total()`.
 
 Inside a type, `priv` has a different job. If `p.Code` has `priv raw: u64`, keep construction,
-struct updates, struct patterns, writes and `mut` borrows at home: in the same package, bound
-directly in `p` or on `p.Code`. A companion on `p.Other` is outside that home. A test title
-starting with `Name.` can also put it outside. Plain reads can cross namespaces in the
+struct updates, struct patterns, writes and `mut` borrows at home: in the same package and
+`namespace p`, including companions on any type in `p` and dotted test titles. Child namespaces
+(`p.sub`, `p.Code`, `p.Other`) are outside. Plain reads can cross namespaces in the
 declaring package, but cannot cross into another user package or between user and platform
 packages. The vouched standard library and compiler can read each other's private fields.
 
