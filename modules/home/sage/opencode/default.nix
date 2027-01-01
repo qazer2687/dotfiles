@@ -4,6 +4,8 @@
   pkgs,
   ...
 }: let
+  integrations = import ./integrations { inherit lib pkgs config; };
+
   searchProviders = [
     {
       env = "EXA_API_KEY";
@@ -50,7 +52,7 @@ in {
   config = lib.mkIf config.modules.opencode.enable {
     # The OpenViking plugin's MCP proxy spawns bare `node` for its tool
     # server; the opencode service's PATH includes ~/.nix-profile/bin.
-    home.packages = [pkgs.nodejs];
+    home.packages = [pkgs.nodejs] ++ integrations.packages;
 
     programs.opencode = {
       enable = true;
@@ -78,25 +80,14 @@ in {
 
       validateFiles.config = true;
 
-      # Official Blood language skill, vendored from anomalyco/blood @ v0.0.28.
-      skills = {
-        blood = ./skills/blood;
-      };
+      skills = integrations.skills;
 
       settings = {
         model = "strata/qwen4-35b-a3b";
         experimental.todo = true;
         websearch = {provider = "random";};
         shell = lib.getExe pkgs.bashInteractive;
-        mcp.servers.context7 = {
-          type = "remote";
-          url = "https://mcp.context7.com/mcp";
-          headers.Authorization = "Bearer {file:${config.sops.secrets."opencode/context7-api-key".path}}";
-        };
-        mcp.servers.amass = {
-          type = "remote";
-          url = "https://mcp.amass.tech/mcp";
-         };
+        mcp.servers = integrations.mcp;
 
         providers.strata = {
           name = "Strata";
@@ -210,21 +201,22 @@ in {
       '';
     };
 
-    sops.secrets = {
-      "opencode/exa-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
-      "opencode/tavily-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
-      "opencode/tinyfish-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
-      "opencode/firecrawl-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
-      "opencode/parallel-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
-      "opencode/context7-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
-      # OpenViking client config (server URL + API key), read by the
-      # openviking opencode plugin and the ov CLI. Rendered to its real path
-      # instead of /run/secrets; sops-install-secrets creates the directory.
-      "opencode/openviking-cli-conf" = {
-        sopsFile = ../../../../secrets/opencode.yaml;
-        path = "${config.home.homeDirectory}/.openviking/ovcli.conf";
+    sops.secrets =
+      integrations.sops
+      // {
+        "opencode/exa-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
+        "opencode/tavily-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
+        "opencode/tinyfish-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
+        "opencode/firecrawl-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
+        "opencode/parallel-api-key" = {sopsFile = ../../../../secrets/opencode.yaml;};
+        # OpenViking client config (server URL + API key), read by the
+        # openviking opencode plugin and the ov CLI. Rendered to its real path
+        # instead of /run/secrets; sops-install-secrets creates the directory.
+        "opencode/openviking-cli-conf" = {
+          sopsFile = ../../../../secrets/opencode.yaml;
+          path = "${config.home.homeDirectory}/.openviking/ovcli.conf";
+        };
       };
-    };
 
     programs.fish.shellInit = lib.concatStringsSep "\n" (map (p: ''
         if test -f ${config.sops.secrets."opencode/${p.secret}".path}
