@@ -155,6 +155,8 @@ in {
         ## Plan Mode
         
         In plan mode, reply with only the plan. Asking questions first is fine. Never mention plan mode or suggest switching agents. If asked to implement, present the implementation plan.
+
+        Don't provide commands or advise me how to perform a task unless explicitly asked for, otherwise always assume you will be writing the plan for build mode. Don't tell the user to switch out of plan mode.
         
         ## Tool Usage
         
